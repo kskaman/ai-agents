@@ -1,11 +1,18 @@
 import pytest
 
-from task_operator.tools.calculator import calculate
+from task_operator.tools.calculator import CalculationResult, calculate
 
 
 def test_calculate_basic_arithmetic():
-    """A normal math expression returns the same answer Python would give."""
-    assert calculate("(71 - 32) * 5 / 9") == str((71 - 32) * 5 / 9)
+    """A normal math expression returns a typed result with the same value
+    Python would give, plus the expression it evaluated."""
+    result = calculate("(71 - 32) * 5 / 9")
+    assert result == CalculationResult(expression="(71 - 32) * 5 / 9", result=(71 - 32) * 5 / 9)
+
+
+def test_calculate_keeps_whole_numbers_as_int():
+    """6 * 7 comes back as 42, not 42.0, so the model sees exact integers."""
+    assert calculate("6 * 7").model_dump_json() == '{"expression":"6 * 7","result":42}'
 
 
 @pytest.mark.parametrize("expr", ["__import__('os')", "abs(-1)", "1; 2", ""])

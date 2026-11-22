@@ -1,7 +1,7 @@
 """Tests for the chat CLI. Keyboard input is scripted and the model is faked."""
 
 from task_operator.cli.chat import run_chat
-from tests.unit.fakes import FakeClient, response, text_block
+from tests.unit.fakes import FakeClient, response, submit, tool_use_block
 
 
 def scripted(lines):
@@ -19,7 +19,7 @@ def scripted(lines):
 
 def chat(lines, replies=()):
     """Run a chat with scripted input; return (everything printed, fake client)."""
-    client = FakeClient([response("end_turn", text_block(r)) for r in replies])
+    client = FakeClient([submit(r, id_=f"s{i}") for i, r in enumerate(replies)])
     output = []
     run_chat(client=client, read=scripted(lines), write=output.append)
     return "\n".join(output), client
@@ -32,7 +32,21 @@ def test_chat_answers_and_remembers_between_turns():
                           replies=["71°F.", "About 21.7°C."])
     assert "agent> 71°F." in output
     assert "agent> About 21.7°C." in output
-    assert len(client.calls[1]["messages"]) == 3
+    assert len(client.calls[1]["messages"]) == 4  # question, submit, tool_result, question
+
+
+def test_answer_shows_confidence_and_tools():
+    """Under each answer the chat prints the model's confidence and the tools
+    that actually ran (from the shell's records, not the model's claim)."""
+    client = FakeClient(
+        [
+            response("tool_use", tool_use_block("t1", "get_weather", {"city": "Tokyo"})),
+            submit("71°F.", confidence=0.9),
+        ]
+    )
+    output = []
+    run_chat(client=client, read=scripted(["Weather in Tokyo?", "/exit"]), write=output.append)
+    assert "(confidence 90%, tools: get_weather)" in "\n".join(output)
 
 
 def test_reset_forgets_the_conversation():
@@ -74,8 +88,7 @@ def test_unknown_command_shows_help_without_calling_model():
 def test_api_error_keeps_chat_alive_and_discards_the_turn():
     """If the model call fails, the error is printed, the chat continues, and
     the failed question is not left in memory."""
-    client = FakeClient([ConnectionError("network down"),
-                         response("end_turn", text_block("Hello!"))])
+    client = FakeClient([ConnectionError("network down"), submit("Hello!")])
     output = []
     run_chat(client=client, read=scripted(["Hi", "Hi again", "/exit"]), write=output.append)
     text = "\n".join(output)

@@ -18,6 +18,16 @@ def response(stop_reason, *content):
     return SimpleNamespace(stop_reason=stop_reason, content=list(content))
 
 
+def submit_block(id_, answer="done", confidence=0.9, **fields):
+    """The model's submit_result call carrying an AgentResult-shaped answer."""
+    return tool_use_block(id_, "submit_result", {"answer": answer, "confidence": confidence, **fields})
+
+
+def submit(answer="done", id_="s1", **fields):
+    """A whole model response that just submits a final answer."""
+    return response("tool_use", submit_block(id_, answer, **fields))
+
+
 class FakeClient:
     """Mimics client.beta.messages.create and records every request.
 

@@ -1,9 +1,10 @@
-"""Chapter 5 - The Agent Loop: Reason, Act, Observe.
+"""Chapters 5-6 - The Agent Loop: Reason, Act, Observe ... then submit a contract.
 
 The *deterministic shell* (this loop) owns:
   - the iteration limit (safety valve)
   - tool execution and error handling
   - the message history
+  - the output contract: the turn ends only on a *valid* submit_result call
 
 The *probabilistic core* (brain.think) only decides what to think and which
 tool to call next. Everything it "does" goes through tools.execute_tool().
@@ -11,23 +12,55 @@ tool to call next. Everything it "does" goes through tools.execute_tool().
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
+
+from pydantic import BaseModel, ValidationError
+
 from task_operator.brain import new_client, think
 from task_operator.config import get_config
-from task_operator.tools import TOOLS, execute_tool
+from task_operator.contracts import SUBMIT_TOOL_NAME, AgentResult, build_submit_tool, format_errors
+from task_operator.tools import TOOLS, ToolRun, execute_tool
+
+REDIRECT = (
+    f"Plain-text answers are not accepted. Call the {SUBMIT_TOOL_NAME} tool "
+    "to deliver your final answer."
+)
+ACCEPTED = "Result accepted."
 
 
-def _final_text(response) -> str:
-    return "\n".join(b.text for b in response.content if b.type == "text").strip()
+class NoValidResultError(RuntimeError):
+    """The model never produced output that passed the contract. Parse or die:
+    the caller gets an exception, never a half-valid result."""
 
 
-def react_loop(
+@dataclass
+class AgentRun[T: BaseModel]:
+    """One finished turn: the model's validated answer, plus the shell's own
+    record of every tool call it ran. What the agent *did* comes from
+    `tool_runs`, not from anything the model claims."""
+
+    output: T
+    tool_runs: list[ToolRun] = field(default_factory=list)
+
+    @property
+    def tools_used(self) -> list[str]:
+        """Tools that returned a result this turn, in first-use order."""
+        return list(dict.fromkeys(run.name for run in self.tool_runs if not run.is_error))
+
+    def outputs[M: BaseModel](self, kind: type[M]) -> list[M]:
+        """Every successful tool result of one type, e.g. outputs(CityWeather)."""
+        return [run.output for run in self.tool_runs if isinstance(run.output, kind)]
+
+
+def react_loop[T: BaseModel](
     task: str,
     max_iterations: int | None = None,
     verbose: bool = True,
     client=None,
     history: list | None = None,
-) -> str:
-    """Run the ReAct loop until the model answers or max_iterations is hit.
+    output_model: type[T] = AgentResult,
+) -> AgentRun[T]:
+    """Run the ReAct loop until the model submits a valid `output_model`.
 
     max_iterations and verbose come from config; pass them only to override
     (e.g. the book's max_iterations=2 boundary test). `client` is injectable
@@ -35,6 +68,8 @@ def react_loop(
 
     `history` is the conversation so far. When given, this turn is appended to
     it in place, so the next call remembers it (that's how chat works).
+
+    Raises NoValidResultError on a refusal or when iterations run out.
     """
     config = get_config()
     if max_iterations is None:
@@ -42,14 +77,16 @@ def react_loop(
     if verbose is None:
         verbose = config["TASK_OPERATOR_VERBOSE"]
     client = client or new_client()
+    tools = [*TOOLS, build_submit_tool(output_model)]
     messages = history if history is not None else []
     messages.append({"role": "user", "content": task})
+    tool_runs: list[ToolRun] = []
 
     for iteration in range(1, max_iterations + 1):
         if verbose:
             print(f"\n--- Iteration {iteration} ---")
 
-        response = think(client, messages, TOOLS)
+        response = think(client, messages, tools)
 
         # Reason: show what the model was thinking.
         if verbose:
@@ -63,28 +100,54 @@ def react_loop(
         messages.append({"role": "assistant", "content": response.content})
 
         if response.stop_reason == "refusal":
-            return "Error: the model declined this request."
+            raise NoValidResultError("the model declined this request.")
         if response.stop_reason != "tool_use":
-            return _final_text(response)
+            # Free text instead of submit_result: send it back to use the tool.
+            if verbose:
+                print(f"Redirect: {REDIRECT}")
+            messages.append({"role": "user", "content": REDIRECT})
+            continue
 
         # Act + Observe: run every requested tool, return all results in ONE message.
         tool_results = []
+        result = None
         for block in response.content:
             if block.type != "tool_use":
                 continue
             if verbose:
                 print(f"Action: {block.name}({block.input})")
-            result = execute_tool(block.name, block.input)
+            if block.name == SUBMIT_TOOL_NAME:
+                try:
+                    result = output_model.model_validate(block.input)
+                    observation, is_error = ACCEPTED, False
+                except ValidationError as e:
+                    # The error goes back to the model, not to the application.
+                    observation = (
+                        f"Error: {SUBMIT_TOOL_NAME} rejected - {format_errors(e)}. "
+                        f"Fix these fields and call {SUBMIT_TOOL_NAME} again."
+                    )
+                    is_error = True
+            else:
+                run = execute_tool(block.name, block.input)
+                tool_runs.append(run)
+                observation, is_error = run.content, run.is_error
             if verbose:
-                print(f"Observation: {result}")
+                print(f"Observation: {observation}")
             tool_results.append(
                 {
                     "type": "tool_result",
                     "tool_use_id": block.id,
-                    "content": result,
-                    "is_error": result.startswith("Error:"),
+                    "content": observation,
+                    "is_error": is_error,
                 }
             )
+        # Always answer every tool_use, even on success, so history stays valid
+        # for the next chat turn.
         messages.append({"role": "user", "content": tool_results})
 
-    return "Error: max iterations reached without a final answer."
+        if result is not None:
+            return AgentRun(output=result, tool_runs=tool_runs)
+
+    raise NoValidResultError(
+        f"no valid {output_model.__name__} after {max_iterations} iterations."
+    )

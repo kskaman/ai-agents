@@ -5,7 +5,10 @@ Task Operator: a Python agent built chapter by chapter from the book
 
 - `agent/` - the loop (Ch 5: `react_loop.py`); no API or tool details here
 - `brain/` - model calls (`llm.py`, the only file that imports `anthropic`) and prompts
-- `tools/` - one module per tool (function + `SCHEMA`), registered in `registry.py`
+- `tools/` - one module per tool (function, Pydantic args + result models,
+  `SCHEMA` generated from the args model), registered in `registry.py`
+- `contracts/` - the final-answer contract (`AgentResult`) and schema helpers
+  (Ch 6); the loop ends only on a valid `submit_result`
 - `config/` - env variables, loaded and validated once at startup
 - `cli/` - interactive chat (`chat.py`); keeps `history` across turns
 - `__main__.py` - entry point: starts the chat (command-line arguments are rejected)
@@ -35,8 +38,10 @@ The **probabilistic core** (the model) only chooses thoughts and tool calls.
 # Coding conventions
 
 - Model id is a single constant (`MODEL`) per module; never inline it.
-- Tools never raise into the loop: `execute_tool` returns `"Error: ..."` strings
-  and the loop marks them `is_error`.
+- Tools never raise into the loop: `execute_tool` returns a `ToolRun`; a failure
+  carries an `"Error: ..."` message and the loop marks it `is_error`.
+- Facts about a turn (tools used, data looked up) come from the `ToolRun`
+  records in `AgentRun`, never from fields the model fills in.
 - Append the full `response.content` to history, not just the text.
 - Return all `tool_result` blocks for one turn in a single user message.
 - Read env variables only through `task_operator.config.get_config()`; declare

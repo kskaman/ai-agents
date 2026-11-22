@@ -51,7 +51,7 @@ def run_chat(
 
         turn_start = len(history)
         try:
-            answer = react_loop(line, client=client, history=history)
+            run = react_loop(line, client=client, history=history)
         except KeyboardInterrupt:
             # Drop the half-finished turn: a tool call without its result
             # would make the next request invalid.
@@ -63,4 +63,7 @@ def run_chat(
             write(f"\nError: {type(e).__name__}: {e}")
             continue
 
-        write(f"\nagent> {answer}")
+        write(f"\nagent> {run.output.answer}")
+        # The tools line comes from the shell's records, not the model's claims.
+        tools = ", ".join(run.tools_used) or "none"
+        write(f"       (confidence {run.output.confidence:.0%}, tools: {tools})")

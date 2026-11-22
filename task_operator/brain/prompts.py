@@ -6,5 +6,6 @@ SYSTEM_PROMPT = (
     "more reliable answer than your own knowledge. "
     "Always base your answer on the tool results you received, "
     "not on prior knowledge. When you have enough information to fully "
-    "answer the user's question, provide your final response."
+    "answer the user's question, provide your final response by calling the "
+    "submit_result tool. Never give the final answer as plain text."
 )
