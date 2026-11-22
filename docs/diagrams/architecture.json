@@ -10,103 +10,400 @@
       "url": "https://github.com/kskaman/ai-agents.git",
       "provider": "github",
       "link_mode": "web",
-      "revision": "dd390af94dafa6fdcf0442ea74c29c8d18dcdf13"
+      "revision": "fa9a9efe531c153da0661ab2ea91977648957058"
     }
   },
   "components": [
     {
-      "id": "user", "type": "external", "label": "You", "sublabel": "terminal",
-      "pos": [40, 200], "size": [120, 60],
-      "sources": [{ "path": "task_operator/cli/chat.py", "line": 28, "end_line": 33, "label": "reads input" }]
-    },
-    {
-      "id": "cli", "type": "frontend", "label": "Chat CLI", "sublabel": "__main__ + cli/chat.py",
-      "pos": [260, 198], "size": [150, 64], "tag": "/help /reset /exit",
+      "id": "user",
+      "type": "external",
+      "label": "You",
+      "sublabel": "terminal",
+      "pos": [
+        40,
+        200
+      ],
+      "size": [
+        120,
+        60
+      ],
       "sources": [
-        { "path": "task_operator/__main__.py", "line": 14, "end_line": 26, "label": "entry point" },
-        { "path": "task_operator/cli/chat.py", "line": 18, "end_line": 66, "label": "chat loop" }
+        {
+          "path": "task_operator/cli/chat.py",
+          "line": 28,
+          "end_line": 33,
+          "label": "reads input"
+        }
       ]
     },
     {
-      "id": "agent", "type": "backend", "label": "Agent loop", "sublabel": "agent/react_loop.py",
-      "pos": [525, 198], "size": [150, 64], "tag": "Reason, Act, Observe",
-      "sources": [{ "path": "task_operator/agent/react_loop.py", "line": 23, "end_line": 90, "label": "react_loop" }]
-    },
-    {
-      "id": "brain", "type": "backend", "label": "Brain", "sublabel": "brain/llm.py + prompts",
-      "pos": [770, 198], "size": [160, 64], "tag": "MODEL constant",
+      "id": "cli",
+      "type": "frontend",
+      "label": "Chat CLI",
+      "sublabel": "__main__ + cli/chat.py",
+      "pos": [
+        260,
+        198
+      ],
+      "size": [
+        150,
+        64
+      ],
+      "tag": "/help /reset /exit",
       "sources": [
-        { "path": "task_operator/brain/llm.py", "line": 10, "end_line": 36, "label": "think()" },
-        { "path": "task_operator/brain/prompts.py", "line": 3, "end_line": 10, "label": "SYSTEM_PROMPT" }
+        {
+          "path": "task_operator/__main__.py",
+          "line": 14,
+          "end_line": 26,
+          "label": "entry point"
+        },
+        {
+          "path": "task_operator/cli/chat.py",
+          "line": 18,
+          "end_line": 69,
+          "label": "chat loop"
+        }
       ]
     },
     {
-      "id": "api", "type": "cloud", "label": "Anthropic API", "sublabel": "Messages (beta)",
-      "pos": [1050, 200], "size": [140, 60],
-      "sources": [{ "path": "task_operator/brain/llm.py", "line": 23, "end_line": 36, "label": "messages.create" }]
-    },
-    {
-      "id": "registry", "type": "backend", "label": "Tool registry", "sublabel": "tools/registry.py",
-      "pos": [525, 40], "size": [150, 60],
-      "sources": [{ "path": "task_operator/tools/registry.py", "line": 9, "end_line": 31, "label": "TOOLS + execute_tool" }]
-    },
-    {
-      "id": "tools", "type": "backend", "label": "Tools", "sublabel": "calculator, weather, text",
-      "pos": [770, 40], "size": [170, 60],
+      "id": "agent",
+      "type": "backend",
+      "label": "Agent loop",
+      "sublabel": "agent/react_loop.py",
+      "pos": [
+        525,
+        198
+      ],
+      "size": [
+        150,
+        64
+      ],
+      "tag": "Reason, Act, Observe, Submit",
       "sources": [
-        { "path": "task_operator/tools/calculator.py", "line": 6, "end_line": 37 },
-        { "path": "task_operator/tools/weather.py", "line": 11, "end_line": 30 },
-        { "path": "task_operator/tools/text.py", "line": 4, "end_line": 19 }
+        {
+          "path": "task_operator/agent/react_loop.py",
+          "line": 36,
+          "end_line": 52,
+          "label": "AgentRun"
+        },
+        {
+          "path": "task_operator/agent/react_loop.py",
+          "line": 55,
+          "end_line": 153,
+          "label": "react_loop"
+        }
       ]
     },
     {
-      "id": "config", "type": "security", "label": "Config", "sublabel": "config/config.py, get_config() cached",
-      "pos": [260, 360], "size": [670, 60],
+      "id": "brain",
+      "type": "backend",
+      "label": "Brain",
+      "sublabel": "brain/llm.py + prompts",
+      "pos": [
+        770,
+        198
+      ],
+      "size": [
+        160,
+        64
+      ],
+      "tag": "MODEL constant",
       "sources": [
-        { "path": "task_operator/config/config.py", "line": 16, "end_line": 20, "label": "ENV_VARS" },
-        { "path": "task_operator/config/config.py", "line": 60, "end_line": 88, "label": "load + validate" }
+        {
+          "path": "task_operator/brain/llm.py",
+          "line": 10,
+          "end_line": 36,
+          "label": "think()"
+        },
+        {
+          "path": "task_operator/brain/prompts.py",
+          "line": 3,
+          "end_line": 11,
+          "label": "SYSTEM_PROMPT"
+        }
       ]
     },
     {
-      "id": "dotenv", "type": "database", "label": ".env file", "sublabel": "ANTHROPIC_API_KEY + options",
-      "pos": [510, 500], "size": [170, 60],
-      "sources": [{ "path": "task_operator/config/config.py", "line": 84, "end_line": 88, "label": "load_dotenv()" }]
+      "id": "api",
+      "type": "cloud",
+      "label": "Anthropic API",
+      "sublabel": "Messages (beta)",
+      "pos": [
+        1050,
+        200
+      ],
+      "size": [
+        140,
+        60
+      ],
+      "sources": [
+        {
+          "path": "task_operator/brain/llm.py",
+          "line": 23,
+          "end_line": 36,
+          "label": "messages.create"
+        }
+      ]
+    },
+    {
+      "id": "contracts",
+      "type": "security",
+      "label": "Contracts",
+      "sublabel": "contracts/",
+      "pos": [
+        260,
+        40
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "tag": "AgentResult, submit_result",
+      "sources": [
+        {
+          "path": "task_operator/contracts/results.py",
+          "line": 13,
+          "end_line": 23,
+          "label": "AgentResult"
+        },
+        {
+          "path": "task_operator/contracts/schema.py",
+          "line": 14,
+          "end_line": 66,
+          "label": "schemas + errors"
+        }
+      ]
+    },
+    {
+      "id": "registry",
+      "type": "backend",
+      "label": "Tool registry",
+      "sublabel": "tools/registry.py",
+      "pos": [
+        525,
+        40
+      ],
+      "size": [
+        150,
+        60
+      ],
+      "sources": [
+        {
+          "path": "task_operator/tools/registry.py",
+          "line": 17,
+          "end_line": 28,
+          "label": "TOOLS + args models"
+        },
+        {
+          "path": "task_operator/tools/registry.py",
+          "line": 31,
+          "end_line": 68,
+          "label": "ToolRun + execute_tool"
+        }
+      ],
+      "tag": "validate, run, ToolRun"
+    },
+    {
+      "id": "tools",
+      "type": "backend",
+      "label": "Tools",
+      "sublabel": "args + typed result models",
+      "pos": [
+        770,
+        40
+      ],
+      "size": [
+        170,
+        60
+      ],
+      "sources": [
+        {
+          "path": "task_operator/tools/calculator.py",
+          "line": 10,
+          "end_line": 54,
+          "label": "calculate"
+        },
+        {
+          "path": "task_operator/tools/weather.py",
+          "line": 8,
+          "end_line": 51,
+          "label": "get_weather"
+        },
+        {
+          "path": "task_operator/tools/text.py",
+          "line": 8,
+          "end_line": 33,
+          "label": "count_characters"
+        }
+      ]
+    },
+    {
+      "id": "config",
+      "type": "security",
+      "label": "Config",
+      "sublabel": "config/config.py, get_config() cached",
+      "pos": [
+        260,
+        360
+      ],
+      "size": [
+        670,
+        60
+      ],
+      "sources": [
+        {
+          "path": "task_operator/config/config.py",
+          "line": 16,
+          "end_line": 20,
+          "label": "ENV_VARS"
+        },
+        {
+          "path": "task_operator/config/config.py",
+          "line": 60,
+          "end_line": 88,
+          "label": "load + validate"
+        }
+      ]
+    },
+    {
+      "id": "dotenv",
+      "type": "database",
+      "label": ".env file",
+      "sublabel": "ANTHROPIC_API_KEY + options",
+      "pos": [
+        510,
+        500
+      ],
+      "size": [
+        170,
+        60
+      ],
+      "sources": [
+        {
+          "path": "task_operator/config/config.py",
+          "line": 84,
+          "end_line": 88,
+          "label": "load_dotenv()"
+        }
+      ]
     }
   ],
   "boundaries": [
-    { "kind": "region", "label": "task_operator package", "wraps": ["cli", "agent", "brain", "registry", "tools", "config"] }
+    {
+      "kind": "region",
+      "label": "task_operator package",
+      "wraps": [
+        "cli",
+        "agent",
+        "brain",
+        "registry",
+        "tools",
+        "config",
+        "contracts"
+      ]
+    }
   ],
   "connections": [
-    { "id": "user-chat", "from": "user", "to": "cli", "label": "messages", "variant": "emphasis" },
-    { "id": "cli-agent", "from": "cli", "to": "agent", "label": "line + history", "variant": "emphasis" },
-    { "id": "agent-brain", "from": "agent", "to": "brain", "label": "think()", "variant": "emphasis" },
-    { "id": "brain-api", "from": "brain", "to": "api", "label": "messages.create", "variant": "emphasis" },
-    { "id": "agent-registry", "from": "agent", "to": "registry", "label": "execute_tool()" },
-    { "id": "registry-tools", "from": "registry", "to": "tools", "label": "dispatch" },
-    { "id": "cli-config", "from": "cli", "to": "config", "label": "validate at startup" },
-    { "id": "agent-config", "from": "agent", "to": "config", "label": "settings" },
-    { "id": "brain-config", "from": "brain", "to": "config", "label": "API key", "variant": "security" },
-    { "id": "config-dotenv", "from": "config", "to": "dotenv", "label": "load_dotenv()" }
+    {
+      "id": "user-chat",
+      "from": "user",
+      "to": "cli",
+      "label": "messages",
+      "variant": "emphasis"
+    },
+    {
+      "id": "cli-agent",
+      "from": "cli",
+      "to": "agent",
+      "label": "line + history",
+      "variant": "emphasis"
+    },
+    {
+      "id": "agent-brain",
+      "from": "agent",
+      "to": "brain",
+      "label": "think()",
+      "variant": "emphasis"
+    },
+    {
+      "id": "brain-api",
+      "from": "brain",
+      "to": "api",
+      "label": "messages.create",
+      "variant": "emphasis"
+    },
+    {
+      "id": "agent-registry",
+      "from": "agent",
+      "to": "registry",
+      "label": "execute_tool()"
+    },
+    {
+      "id": "registry-tools",
+      "from": "registry",
+      "to": "tools",
+      "label": "dispatch"
+    },
+    {
+      "id": "agent-contracts",
+      "from": "agent",
+      "to": "contracts",
+      "label": "submit_result + validate"
+    },
+    {
+      "id": "registry-contracts",
+      "from": "registry",
+      "to": "contracts",
+      "label": "format_errors()"
+    },
+    {
+      "id": "cli-config",
+      "from": "cli",
+      "to": "config",
+      "label": "validate at startup"
+    },
+    {
+      "id": "agent-config",
+      "from": "agent",
+      "to": "config",
+      "label": "settings"
+    },
+    {
+      "id": "brain-config",
+      "from": "brain",
+      "to": "config",
+      "label": "API key",
+      "variant": "security"
+    },
+    {
+      "id": "config-dotenv",
+      "from": "config",
+      "to": "dotenv",
+      "label": "load_dotenv()"
+    }
   ],
   "cards": [
     {
-      "dot": "emerald", "title": "Reason, Act, Observe",
+      "dot": "emerald",
+      "title": "Reason, Act, Observe, Submit",
       "items": [
         "The agent loop sends the whole history to the brain on every iteration",
-        "tool_use blocks go to execute_tool(); all results return in one user message",
-        "The loop stops on a final answer, a refusal, or max_iterations"
+        "Each tool call is validated, run, and recorded as a ToolRun with a typed result",
+        "The turn ends only on a submit_result that passes AgentResult; otherwise it raises"
       ]
     },
     {
-      "dot": "cyan", "title": "Shell vs core",
+      "dot": "cyan",
+      "title": "Shell vs core",
       "items": [
         "Only brain/llm.py imports anthropic; the model is one constant",
-        "Tools never raise into the loop: failures become 'Error: ...' strings marked is_error",
-        "Adding a tool = one module with a function + SCHEMA, one line in the registry"
+        "Tools used and data looked up come from ToolRun records, never from the model",
+        "Adding a tool = function + args/result models + SCHEMA, one line in the registry"
       ]
     },
     {
-      "dot": "amber", "title": "Chat memory",
+      "dot": "amber",
+      "title": "Chat memory",
       "items": [
         "The chat keeps one history list across turns; /reset clears it",
         "A turn that fails or is interrupted is removed so history stays valid",

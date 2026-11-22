@@ -31,6 +31,11 @@ Steps:
    "$N" "$A" finalize sequence docs/diagrams/chat-turn.json docs/chat-turn.html --repo-root . --quality showcase --json
    ```
 
+   On a refresh, `docs/` already holds browser-check receipts from the last
+   version, and browser-check refuses to overwrite them
+   (`viewer/evidence-path-conflict`). Add `--out-dir <scratchpad>/<name>-review-<n>`
+   so the new receipts go elsewhere; the HTML is still written to `docs/`.
+
 4. If a run fails, apply the fix its diagnostics name (`supportedFixes` /
    `nextAction`), then run it again.
 5. Commit the candidate JSON and the HTML together. Check receipts

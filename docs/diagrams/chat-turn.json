@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "sequence",
   "meta": {
-    "title": "One Chat Turn With a Tool Call",
+    "title": "One Chat Turn With a Tool Call and a Validated Answer",
     "output": "docs/chat-turn.html",
     "quality_profile": "showcase",
     "locale": "en",
@@ -10,7 +10,7 @@
       "url": "https://github.com/kskaman/ai-agents.git",
       "provider": "github",
       "link_mode": "web",
-      "revision": "dd390af94dafa6fdcf0442ea74c29c8d18dcdf13"
+      "revision": "fa9a9efe531c153da0661ab2ea91977648957058"
     }
   },
   "participants": [
@@ -37,7 +37,7 @@
         {
           "path": "task_operator/cli/chat.py",
           "line": 52,
-          "end_line": 66,
+          "end_line": 69,
           "label": "one turn"
         }
       ]
@@ -50,9 +50,29 @@
       "sources": [
         {
           "path": "task_operator/agent/react_loop.py",
-          "line": 45,
-          "end_line": 90,
+          "line": 85,
+          "end_line": 151,
           "label": "loop body"
+        }
+      ]
+    },
+    {
+      "id": "contracts",
+      "type": "security",
+      "label": "Contracts",
+      "sublabel": "AgentResult",
+      "sources": [
+        {
+          "path": "task_operator/contracts/results.py",
+          "line": 13,
+          "end_line": 23,
+          "label": "AgentResult"
+        },
+        {
+          "path": "task_operator/contracts/schema.py",
+          "line": 44,
+          "end_line": 56,
+          "label": "submit_result tool"
         }
       ]
     },
@@ -64,8 +84,8 @@
       "sources": [
         {
           "path": "task_operator/tools/registry.py",
-          "line": 22,
-          "end_line": 31,
+          "line": 54,
+          "end_line": 68,
           "label": "execute_tool"
         }
       ]
@@ -117,12 +137,17 @@
     },
     {
       "from": 475,
-      "to": 605,
+      "to": 610,
       "label": "Reason again"
     },
     {
-      "from": 610,
-      "to": 670,
+      "from": 615,
+      "to": 710,
+      "label": "Submit + validate"
+    },
+    {
+      "from": 715,
+      "to": 815,
       "label": "Reply"
     }
   ],
@@ -149,7 +174,7 @@
       "from": "agent",
       "to": "brain",
       "y": 245,
-      "label": "think(messages, TOOLS)",
+      "label": "think(messages, tools)",
       "variant": "emphasis"
     },
     {
@@ -184,14 +209,14 @@
       "y": 392,
       "label": "execute_tool(name, input)",
       "variant": "default",
-      "note": "a failure returns an Error: string"
+      "note": "args validated first; returns a ToolRun"
     },
     {
       "id": "tool-result",
       "from": "tools",
       "to": "agent",
       "y": 450,
-      "label": "Tokyo: 71°F, clear",
+      "label": "CityWeather as JSON",
       "variant": "return"
     },
     {
@@ -212,11 +237,11 @@
       "variant": "emphasis"
     },
     {
-      "id": "end-turn",
+      "id": "tool-use-2",
       "from": "api",
       "to": "brain",
       "y": 568,
-      "label": "stop_reason: end_turn",
+      "label": "stop_reason: tool_use",
       "variant": "return"
     },
     {
@@ -224,23 +249,41 @@
       "from": "brain",
       "to": "agent",
       "y": 596,
-      "label": "final text",
+      "label": "submit_result(answer, confidence)",
+      "variant": "return"
+    },
+    {
+      "id": "validate",
+      "from": "agent",
+      "to": "contracts",
+      "y": 632,
+      "label": "AgentResult.model_validate",
+      "variant": "default",
+      "note": "a bad submit goes back as is_error"
+    },
+    {
+      "id": "valid",
+      "from": "contracts",
+      "to": "agent",
+      "y": 690,
+      "label": "valid AgentResult",
       "variant": "return"
     },
     {
       "id": "answer",
       "from": "agent",
       "to": "cli",
-      "y": 626,
-      "label": "answer",
-      "variant": "return"
+      "y": 740,
+      "label": "AgentRun",
+      "variant": "return",
+      "note": "tools_used from the ToolRun records"
     },
     {
       "id": "print-answer",
       "from": "cli",
       "to": "user",
-      "y": 654,
-      "label": "agent> 71°F, clear",
+      "y": 798,
+      "label": "agent> 71°F, clear (tools: get_weather)",
       "variant": "return"
     }
   ],
@@ -248,13 +291,13 @@
     {
       "participant": "cli",
       "from": 160,
-      "to": 660,
+      "to": 805,
       "type": "frontend"
     },
     {
       "participant": "agent",
       "from": 195,
-      "to": 632,
+      "to": 746,
       "type": "backend"
     },
     {
@@ -286,6 +329,12 @@
       "from": 535,
       "to": 574,
       "type": "cloud"
+    },
+    {
+      "participant": "contracts",
+      "from": 627,
+      "to": 696,
+      "type": "security"
     }
   ],
   "cards": [
@@ -293,18 +342,18 @@
       "dot": "emerald",
       "title": "When the loop stops",
       "items": [
-        "Any stop_reason other than tool_use ends the turn with the final text",
-        "A refusal returns an error message instead",
-        "After max_iterations the loop gives up with an error"
+        "Only a submit_result that passes AgentResult ends the turn",
+        "Plain text gets a redirect; a bad submit goes back as is_error",
+        "A refusal or max_iterations raises NoValidResultError"
       ]
     },
     {
       "dot": "amber",
       "title": "If something fails",
       "items": [
-        "Tool errors go back to the model as observations (is_error)",
+        "Tool errors and invalid args return to the model as is_error observations",
         "An API error or Ctrl+C removes the whole turn from history",
-        "Values shown (Tokyo, 71°F) are the weather stub's data"
+        "Values shown (Tokyo, 71 F) are the weather stub data"
       ]
     }
   ]
