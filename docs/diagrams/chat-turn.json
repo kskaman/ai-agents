@@ -10,7 +10,7 @@
       "url": "https://github.com/kskaman/ai-agents.git",
       "provider": "github",
       "link_mode": "web",
-      "revision": "fa9a9efe531c153da0661ab2ea91977648957058"
+      "revision": "c07029661bc20ceb4d0c19ce6e3c41fe5e5ad0ee"
     }
   },
   "participants": [
@@ -22,8 +22,8 @@
       "sources": [
         {
           "path": "task_operator/cli/chat.py",
-          "line": 28,
-          "end_line": 33,
+          "line": 30,
+          "end_line": 35,
           "label": "reads input"
         }
       ]
@@ -36,8 +36,8 @@
       "sources": [
         {
           "path": "task_operator/cli/chat.py",
-          "line": 52,
-          "end_line": 69,
+          "line": 54,
+          "end_line": 71,
           "label": "one turn"
         }
       ]
@@ -50,8 +50,8 @@
       "sources": [
         {
           "path": "task_operator/agent/react_loop.py",
-          "line": 85,
-          "end_line": 151,
+          "line": 96,
+          "end_line": 164,
           "label": "loop body"
         }
       ]
@@ -80,13 +80,19 @@
       "id": "tools",
       "type": "backend",
       "label": "Tool registry",
-      "sublabel": "execute_tool",
+      "sublabel": "ToolRegistry",
       "sources": [
         {
           "path": "task_operator/tools/registry.py",
-          "line": 54,
-          "end_line": 68,
-          "label": "execute_tool"
+          "line": 119,
+          "end_line": 128,
+          "label": "execute"
+        },
+        {
+          "path": "task_operator/tools/registry.py",
+          "line": 65,
+          "end_line": 80,
+          "label": "validate + run"
         }
       ]
     },
@@ -165,7 +171,7 @@
       "from": "cli",
       "to": "agent",
       "y": 195,
-      "label": "react_loop(line, history)",
+      "label": "react_loop(line, registry)",
       "variant": "emphasis",
       "note": "history gets the user message"
     },
@@ -207,7 +213,7 @@
       "from": "agent",
       "to": "tools",
       "y": 392,
-      "label": "execute_tool(name, input)",
+      "label": "execute(name, input)",
       "variant": "default",
       "note": "args validated first; returns a ToolRun"
     },

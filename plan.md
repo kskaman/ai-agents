@@ -50,7 +50,8 @@
 - [x] `shell_command` tool: read-only `git status` / `git log` / `git ls-files`, allowlisted
       flags, path checks, list-form `subprocess.run`, timeout, working dir. No `git diff` /
       `git grep`: they print file contents, which would get around the `.env` block
-- [ ] Update the diagrams in `docs/` for Ch 7 (after the code is committed)
+- [x] HTML docs for Ch 7 in `docs/`: new overview page (`index.html`, replaces the README)
+      and updated diagrams
 - [ ] Next: `web_search` tool - needs a real search API first (no fake results)
 - [ ] Exercise: run the book's queries (list files + types, summarize the largest
       Python file, total lines of code)

@@ -10,7 +10,7 @@
       "url": "https://github.com/kskaman/ai-agents.git",
       "provider": "github",
       "link_mode": "web",
-      "revision": "fa9a9efe531c153da0661ab2ea91977648957058"
+      "revision": "c07029661bc20ceb4d0c19ce6e3c41fe5e5ad0ee"
     }
   },
   "components": [
@@ -21,7 +21,7 @@
       "sublabel": "terminal",
       "pos": [
         40,
-        200
+        310
       ],
       "size": [
         120,
@@ -30,8 +30,8 @@
       "sources": [
         {
           "path": "task_operator/cli/chat.py",
-          "line": 28,
-          "end_line": 33,
+          "line": 30,
+          "end_line": 35,
           "label": "reads input"
         }
       ]
@@ -43,7 +43,7 @@
       "sublabel": "__main__ + cli/chat.py",
       "pos": [
         260,
-        198
+        308
       ],
       "size": [
         150,
@@ -59,8 +59,8 @@
         },
         {
           "path": "task_operator/cli/chat.py",
-          "line": 18,
-          "end_line": 69,
+          "line": 19,
+          "end_line": 71,
           "label": "chat loop"
         }
       ]
@@ -72,7 +72,7 @@
       "sublabel": "agent/react_loop.py",
       "pos": [
         525,
-        198
+        308
       ],
       "size": [
         150,
@@ -82,14 +82,14 @@
       "sources": [
         {
           "path": "task_operator/agent/react_loop.py",
-          "line": 36,
-          "end_line": 52,
+          "line": 38,
+          "end_line": 54,
           "label": "AgentRun"
         },
         {
           "path": "task_operator/agent/react_loop.py",
-          "line": 55,
-          "end_line": 153,
+          "line": 57,
+          "end_line": 164,
           "label": "react_loop"
         }
       ]
@@ -101,7 +101,7 @@
       "sublabel": "brain/llm.py + prompts",
       "pos": [
         770,
-        198
+        308
       ],
       "size": [
         160,
@@ -130,7 +130,7 @@
       "sublabel": "Messages (beta)",
       "pos": [
         1050,
-        200
+        310
       ],
       "size": [
         140,
@@ -152,7 +152,7 @@
       "sublabel": "contracts/",
       "pos": [
         260,
-        40
+        150
       ],
       "size": [
         150,
@@ -181,7 +181,7 @@
       "sublabel": "tools/registry.py",
       "pos": [
         525,
-        40
+        150
       ],
       "size": [
         150,
@@ -190,15 +190,21 @@
       "sources": [
         {
           "path": "task_operator/tools/registry.py",
-          "line": 17,
-          "end_line": 28,
-          "label": "TOOLS + args models"
+          "line": 24,
+          "end_line": 44,
+          "label": "ToolRun"
         },
         {
           "path": "task_operator/tools/registry.py",
-          "line": 31,
-          "end_line": 68,
-          "label": "ToolRun + execute_tool"
+          "line": 47,
+          "end_line": 80,
+          "label": "Tool"
+        },
+        {
+          "path": "task_operator/tools/registry.py",
+          "line": 83,
+          "end_line": 128,
+          "label": "ToolRegistry"
         }
       ],
       "tag": "validate, run, ToolRun"
@@ -207,10 +213,10 @@
       "id": "tools",
       "type": "backend",
       "label": "Tools",
-      "sublabel": "args + typed result models",
+      "sublabel": "7 tools, from catalog.py",
       "pos": [
         770,
-        40
+        150
       ],
       "size": [
         170,
@@ -218,22 +224,22 @@
       ],
       "sources": [
         {
-          "path": "task_operator/tools/calculator.py",
-          "line": 10,
-          "end_line": 54,
-          "label": "calculate"
+          "path": "task_operator/tools/catalog.py",
+          "line": 20,
+          "end_line": 116,
+          "label": "create_registry"
         },
         {
-          "path": "task_operator/tools/weather.py",
-          "line": 8,
-          "end_line": 51,
-          "label": "get_weather"
+          "path": "task_operator/tools/files.py",
+          "line": 121,
+          "end_line": 171,
+          "label": "file tools"
         },
         {
-          "path": "task_operator/tools/text.py",
-          "line": 8,
-          "end_line": 33,
-          "label": "count_characters"
+          "path": "task_operator/tools/shell.py",
+          "line": 58,
+          "end_line": 103,
+          "label": "shell_command"
         }
       ]
     },
@@ -244,7 +250,7 @@
       "sublabel": "config/config.py, get_config() cached",
       "pos": [
         260,
-        360
+        470
       ],
       "size": [
         670,
@@ -254,13 +260,13 @@
         {
           "path": "task_operator/config/config.py",
           "line": 16,
-          "end_line": 20,
+          "end_line": 23,
           "label": "ENV_VARS"
         },
         {
           "path": "task_operator/config/config.py",
-          "line": 60,
-          "end_line": 88,
+          "line": 63,
+          "end_line": 91,
           "label": "load + validate"
         }
       ]
@@ -272,7 +278,7 @@
       "sublabel": "ANTHROPIC_API_KEY + options",
       "pos": [
         510,
-        500
+        610
       ],
       "size": [
         170,
@@ -281,9 +287,59 @@
       "sources": [
         {
           "path": "task_operator/config/config.py",
-          "line": 84,
-          "end_line": 88,
+          "line": 87,
+          "end_line": 91,
           "label": "load_dotenv()"
+        }
+      ]
+    },
+    {
+      "id": "sandbox",
+      "type": "security",
+      "label": "Sandbox",
+      "sublabel": "tools/sandbox.py",
+      "pos": [
+        770,
+        40
+      ],
+      "size": [
+        170,
+        60
+      ],
+      "sources": [
+        {
+          "path": "task_operator/tools/sandbox.py",
+          "line": 33,
+          "end_line": 102,
+          "label": "SandboxConfig"
+        }
+      ]
+    },
+    {
+      "id": "project",
+      "type": "database",
+      "label": "Project folder",
+      "sublabel": "files + git info",
+      "pos": [
+        1050,
+        150
+      ],
+      "size": [
+        140,
+        60
+      ],
+      "sources": [
+        {
+          "path": "task_operator/tools/files.py",
+          "line": 121,
+          "end_line": 137,
+          "label": "read_file"
+        },
+        {
+          "path": "task_operator/tools/shell.py",
+          "line": 75,
+          "end_line": 103,
+          "label": "runs git"
         }
       ]
     }
@@ -299,7 +355,8 @@
         "registry",
         "tools",
         "config",
-        "contracts"
+        "contracts",
+        "sandbox"
       ]
     }
   ],
@@ -336,7 +393,7 @@
       "id": "agent-registry",
       "from": "agent",
       "to": "registry",
-      "label": "execute_tool()"
+      "label": "execute()"
     },
     {
       "id": "registry-tools",
@@ -380,6 +437,19 @@
       "from": "config",
       "to": "dotenv",
       "label": "load_dotenv()"
+    },
+    {
+      "id": "tools-sandbox",
+      "from": "tools",
+      "to": "sandbox",
+      "label": "resolve(path)",
+      "variant": "security"
+    },
+    {
+      "id": "tools-project",
+      "from": "tools",
+      "to": "project",
+      "label": "read only"
     }
   ],
   "cards": [
@@ -398,7 +468,7 @@
       "items": [
         "Only brain/llm.py imports anthropic; the model is one constant",
         "Tools used and data looked up come from ToolRun records, never from the model",
-        "Adding a tool = function + args/result models + SCHEMA, one line in the registry"
+        "Adding a tool = function + args/result models, one register() call in catalog.py"
       ]
     },
     {
@@ -408,6 +478,15 @@
         "The chat keeps one history list across turns; /reset clears it",
         "A turn that fails or is interrupted is removed so history stays valid",
         "Settings come from get_config(), validated once at startup"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "What tools may touch",
+      "items": [
+        "Every path from the model is resolved, then checked against the allowed folders",
+        ".env, .env.* and .git are always refused",
+        "shell_command runs only git status, git log and git ls-files"
       ]
     }
   ]
