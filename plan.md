@@ -11,7 +11,7 @@
 - [ ] Live run: watch a multi-tool task end to end
 - [ ] Stream answers word by word in the chat
 - [x] Architecture + chat-turn diagrams in `docs/` (kept current via `update-diagrams`)
-- [ ] Exercise: add a `read_file(path)` tool, limited to the project folder
+- [x] Exercise: add a `read_file(path)` tool, limited to the project folder (done in Ch 7)
 - [ ] Boundary test: question that needs no tool
 - [ ] Boundary test: ambiguous task
 - [ ] Boundary test: `max_iterations=2` on a multi-step task
@@ -35,3 +35,25 @@
 - [ ] Exercise: add a `haiku` field to `AgentResult`; see the model fill it
 - [ ] Exercise: `CodeReviewResult` contract passed as `output_model`
 - [ ] Exercise: measure Ch 5 vs Ch 6 over 10 runs (valid outputs, retries, cost)
+
+## Chapter 7 - Tools and Function Calling
+
+- [x] `Tool` + `ToolRegistry`: one `register()` per tool in `tools/catalog.py`;
+      schema, validation and dispatch come from it
+- [x] Descriptions rewritten as prompts (returns / when / when not / limits / examples)
+- [x] `SandboxConfig`: allowed folders (`TASK_OPERATOR_ALLOWED_DIRS`, default: current
+      folder), resolve-then-compare path check, `.env` / `.env.*` / `.git` blocked
+- [x] File tools: `read_file` (truncated + marked), `list_directory`, `count_lines`
+- [x] `ToolError`: errors written for the model (missing file lists the folder)
+- [x] Tags: `react_loop(..., tags=[...])` offers and runs only those tools
+- [ ] Add `TASK_OPERATOR_ALLOWED_DIRS=` to `.env.example` (by hand: Claude can't edit it)
+- [x] `shell_command` tool: read-only `git status` / `git log` / `git ls-files`, allowlisted
+      flags, path checks, list-form `subprocess.run`, timeout, working dir. No `git diff` /
+      `git grep`: they print file contents, which would get around the `.env` block
+- [ ] Update the diagrams in `docs/` for Ch 7 (after the code is committed)
+- [ ] Next: `web_search` tool - needs a real search API first (no fake results)
+- [ ] Exercise: run the book's queries (list files + types, summarize the largest
+      Python file, total lines of code)
+- [ ] Exercise: point `TASK_OPERATOR_ALLOWED_DIRS` at a safe folder; check denied/allowed reads
+- [ ] Exercise: replace a description with "Search for things." and compare tool choices
+- [ ] Exercise: error recovery - ask for a file that doesn't exist and watch the model fix the path

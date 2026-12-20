@@ -6,6 +6,7 @@ from collections.abc import Callable
 
 from task_operator.agent import react_loop
 from task_operator.brain import new_client
+from task_operator.tools import create_registry
 
 BANNER = "Task Operator - chat with the agent. /help for commands, /exit to quit."
 
@@ -22,6 +23,7 @@ def run_chat(
 ) -> None:
     """Read a line, answer it, repeat. `read`/`write` are swappable for tests."""
     client = client or new_client()
+    registry = create_registry()  # built once; the sandbox comes from config
     history: list = []
     write(BANNER)
 
@@ -51,7 +53,7 @@ def run_chat(
 
         turn_start = len(history)
         try:
-            run = react_loop(line, client=client, history=history)
+            run = react_loop(line, client=client, history=history, registry=registry)
         except KeyboardInterrupt:
             # Drop the half-finished turn: a tool call without its result
             # would make the next request invalid.

@@ -1,5 +1,6 @@
 import pytest
 
+from task_operator.tools import ToolError
 from task_operator.tools.calculator import CalculationResult, calculate
 
 
@@ -19,11 +20,11 @@ def test_calculate_keeps_whole_numbers_as_int():
 def test_calculate_rejects_non_arithmetic(expr):
     """Anything that isn't plain arithmetic (code, function calls, empty input)
     is refused before it ever reaches eval()."""
-    with pytest.raises(ValueError):
+    with pytest.raises(ToolError):
         calculate(expr)
 
 
 def test_calculate_rejects_exponentiation():
     """`**` is blocked so the model can't hang the program with a huge power."""
-    with pytest.raises(ValueError, match=r"\*\*"):
+    with pytest.raises(ToolError, match=r"\*\*"):
         calculate("9**9**9")

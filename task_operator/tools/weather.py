@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from task_operator.contracts import input_schema
+from task_operator.tools.registry import ToolError
 
 
 class WeatherArgs(BaseModel):
@@ -10,7 +10,9 @@ class WeatherArgs(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    city: str = Field(min_length=1, max_length=100, description="City name, e.g. 'Tokyo'.")
+    city: str = Field(
+        min_length=1, max_length=100, description="One city name in English. Example: 'Tokyo'."
+    )
 
 
 class CityWeather(BaseModel):
@@ -34,18 +36,15 @@ _WEATHER = {
     ]
 }
 
+KNOWN_CITIES = [report.city for report in _WEATHER.values()]
+
 
 def get_weather(city: str) -> CityWeather:
     """Return canned weather data for a known city."""
     weather = _WEATHER.get(city.strip().lower())
     if weather is None:
-        known = ", ".join(report.city for report in _WEATHER.values())
-        raise ValueError(f"No weather data for {city!r}. Known cities: {known}.")
+        raise ToolError(
+            f"no weather data for {city!r}. This is demo data; the only known cities are: "
+            f"{', '.join(KNOWN_CITIES)}."
+        )
     return weather
-
-
-SCHEMA = {
-    "name": "get_weather",
-    "description": "Get the current weather (temperature in °F and conditions) for a city.",
-    "input_schema": input_schema(WeatherArgs),
-}

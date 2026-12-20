@@ -1,80 +1,120 @@
+"""Tests for Tool and ToolRegistry: one registration, then schema, validation
+and dispatch all follow from it."""
+
 import pytest
+from pydantic import BaseModel
 
-from task_operator.tools import (
-    TOOL_ARGS,
-    TOOL_FUNCTIONS,
-    TOOLS,
-    CalculationResult,
-    ToolRun,
-    execute_tool,
-)
+from task_operator.tools import Tool, ToolError, ToolRegistry, ToolRun
 
 
-def test_every_schema_has_an_implementation():
-    """Every tool the model is told about has a Python function and an args
-    model behind it, and there are no functions without a description."""
-    assert {t["name"] for t in TOOLS} == set(TOOL_FUNCTIONS) == set(TOOL_ARGS)
+class EchoArgs(BaseModel):
+    text: str
 
 
-def test_schemas_come_from_the_args_models():
-    """Each tool's input_schema is generated from its Pydantic args model, so
-    what the model is told and what the shell checks can't drift apart."""
-    for tool in TOOLS:
-        schema = tool["input_schema"]
-        assert schema["type"] == "object"
-        assert set(schema["properties"]) == set(TOOL_ARGS[tool["name"]].model_fields)
-        assert "title" not in schema
+class Echo(BaseModel):
+    text: str
 
 
-def test_execute_tool_returns_a_typed_run():
-    """The dispatcher runs the named tool and records the call: the typed
+def echo(text: str) -> Echo:
+    return Echo(text=text)
+
+
+def make_registry():
+    """A small registry with tools in different tag groups."""
+    registry = ToolRegistry()
+    registry.register("echo", "Echo text back.", EchoArgs, echo, tags=["text"])
+    registry.register("shout", "Echo in capitals.", EchoArgs,
+                      lambda text: Echo(text=text.upper()), tags=["text", "loud"])
+    registry.register("files", "Pretend file tool.", EchoArgs, echo, tags=["filesystem"])
+    return registry
+
+
+def test_tool_builds_its_own_api_schema():
+    """A Tool generates its API definition from its args model: name and
+    description as registered, input_schema from Pydantic."""
+    tool = Tool("echo", "Echo text back.", EchoArgs, echo)
+    assert tool.to_api_schema() == {
+        "name": "echo",
+        "description": "Echo text back.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"text": {"type": "string"}},
+            "required": ["text"],
+        },
+    }
+
+
+def test_execute_returns_a_typed_run():
+    """The registry runs the named tool and records the call: the typed
     result, and the JSON the model will observe."""
-    run = execute_tool("calculate", {"expression": "2 + 2"})
-    assert run == ToolRun("calculate", {"expression": "2 + 2"},
-                          output=CalculationResult(expression="2 + 2", result=4))
+    run = make_registry().execute("echo", {"text": "hi"})
+    assert run == ToolRun("echo", {"text": "hi"}, output=Echo(text="hi"))
     assert run.is_error is False
-    assert run.content == '{"expression":"2 + 2","result":4}'
+    assert run.content == '{"text":"hi"}'
 
 
-def test_execute_tool_turns_exceptions_into_errors():
-    """A tool that crashes (divide by zero) is recorded as an "Error: ..."
-    observation instead of crashing the loop."""
-    run = execute_tool("calculate", {"expression": "1 / 0"})
+def test_invalid_arguments_never_reach_the_function():
+    """Validation before execution: bad arguments are rejected with
+    Pydantic's reason, and the function never runs."""
+    calls = []
+    registry = ToolRegistry([Tool("spy", "Spy.", EchoArgs, lambda **kw: calls.append(kw))])
+    run = registry.execute("spy", {"txt": "typo"})
+    assert run.content.startswith("Error: invalid arguments for spy:")
+    assert "text: Field required" in run.content
+    assert calls == []
+
+
+def test_tool_error_message_goes_to_the_model_as_is():
+    """A ToolError is an expected failure written for the model, so it is
+    passed on without an exception-type prefix."""
+
+    def picky(text):
+        raise ToolError("try a shorter text")
+
+    run = ToolRegistry([Tool("picky", "Picky.", EchoArgs, picky)]).execute("picky", {"text": "x"})
+    assert run.content == "Error: try a shorter text"
+
+
+def test_unexpected_crash_shows_the_exception_type():
+    """Any other exception still becomes an observation, with its type."""
+
+    def broken(text):
+        raise ZeroDivisionError("division by zero")
+
+    run = ToolRegistry([Tool("broken", "Broken.", EchoArgs, broken)]).execute("broken", {"text": "x"})
     assert run.is_error is True
     assert run.output is None
-    assert run.content.startswith("Error: ZeroDivisionError")
+    assert run.content == "Error: ZeroDivisionError: division by zero"
 
 
-def test_execute_tool_unknown_tool():
-    """Asking for a tool that doesn't exist returns a clear error."""
-    assert execute_tool("launch_rockets", {}).content == "Error: unknown tool 'launch_rockets'."
+def test_unknown_tool_lists_the_available_ones():
+    """Asking for a tool the registry doesn't hold returns a clear error
+    that tells the model what it can use instead."""
+    run = make_registry().execute("launch_rockets", {})
+    assert run.content == "Error: unknown tool 'launch_rockets'. Available tools: echo, shout, files."
 
 
-def test_execute_tool_bad_arguments():
-    """Calling a tool with the wrong argument name is caught by validation
-    and returns an error naming the problem."""
-    content = execute_tool("get_weather", {"town": "Tokyo"}).content
-    assert content.startswith("Error: invalid arguments for get_weather:")
-    assert "city: Field required" in content
+def test_subset_filters_by_tag():
+    """subset(tags) keeps only tools with at least one of the tags; the full
+    registry offers every tool."""
+    registry = make_registry()
+    assert [s["name"] for s in registry.api_schemas()] == ["echo", "shout", "files"]
+    assert [s["name"] for s in registry.subset(["text"]).api_schemas()] == ["echo", "shout"]
+    assert [s["name"] for s in registry.subset(["loud", "filesystem"]).api_schemas()] == ["shout", "files"]
 
 
-@pytest.mark.parametrize(
-    ("name", "tool_input", "problem"),
-    [
-        ("calculate", {"expression": ""}, "at least 1 character"),
-        ("calculate", {"expression": "1+" * 101}, "at most 200 characters"),
-        ("calculate", {"expression": "import os; os.system('ls')"}, "should match pattern"),
-        ("get_weather", {"city": ""}, "at least 1 character"),
-        ("get_weather", {"city": "x" * 101}, "at most 100 characters"),
-    ],
-)
-def test_invalid_arguments_never_reach_the_tool(monkeypatch, name, tool_input, problem):
-    """Validation before execution: arguments that break the contract are
-    rejected with Pydantic's reason, and the tool function never runs."""
-    calls = []
-    monkeypatch.setitem(TOOL_FUNCTIONS, name, lambda **kw: calls.append(kw))
-    run = execute_tool(name, tool_input)
-    assert run.is_error is True
-    assert run.content.startswith(f"Error: invalid arguments for {name}:")
-    assert problem in run.content
-    assert calls == []
+def test_subset_refuses_tools_outside_it():
+    """Least privilege is enforced when running, not just when describing:
+    a subset can't execute a tool it doesn't contain."""
+    text_only = make_registry().subset(["text"])
+    assert text_only.execute("files", {"text": "x"}).content.startswith("Error: unknown tool 'files'")
+
+
+def test_duplicate_and_reserved_names_are_rejected():
+    """A name can be registered once, and submit_result is reserved for the
+    agent's final answer."""
+    registry = make_registry()
+    with pytest.raises(ValueError, match="already registered"):
+        registry.register("echo", "Again.", EchoArgs, echo)
+    with pytest.raises(ValueError, match="reserved"):
+        registry.register("submit_result", "Nope.", EchoArgs, echo)

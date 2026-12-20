@@ -17,6 +17,9 @@ ENV_VARS: dict[str, dict] = {
     "ANTHROPIC_API_KEY": {"type": str, "required": True},
     "TASK_OPERATOR_MAX_ITERATIONS": {"type": int, "default": 10},
     "TASK_OPERATOR_VERBOSE": {"type": bool, "default": True},
+    # Folders the file tools may read, separated by os.pathsep (';' on Windows).
+    # Empty means the current folder (the project root when run with -m).
+    "TASK_OPERATOR_ALLOWED_DIRS": {"type": str, "default": ""},
 }
 
 _TRUE = {"true", "1", "yes", "on"}

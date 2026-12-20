@@ -1,17 +1,19 @@
-"""Chapters 5-6 - The Agent Loop: Reason, Act, Observe ... then submit a contract.
+"""Chapters 5-7 - The Agent Loop: Reason, Act, Observe ... then submit a contract.
 
 The *deterministic shell* (this loop) owns:
   - the iteration limit (safety valve)
+  - which tools this task gets (a ToolRegistry, optionally filtered by tags)
   - tool execution and error handling
   - the message history
   - the output contract: the turn ends only on a *valid* submit_result call
 
 The *probabilistic core* (brain.think) only decides what to think and which
-tool to call next. Everything it "does" goes through tools.execute_tool().
+tool to call next. Everything it "does" goes through registry.execute().
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from pydantic import BaseModel, ValidationError
@@ -19,7 +21,7 @@ from pydantic import BaseModel, ValidationError
 from task_operator.brain import new_client, think
 from task_operator.config import get_config
 from task_operator.contracts import SUBMIT_TOOL_NAME, AgentResult, build_submit_tool, format_errors
-from task_operator.tools import TOOLS, ToolRun, execute_tool
+from task_operator.tools import ToolRegistry, ToolRun, create_registry
 
 REDIRECT = (
     f"Plain-text answers are not accepted. Call the {SUBMIT_TOOL_NAME} tool "
@@ -59,6 +61,8 @@ def react_loop[T: BaseModel](
     client=None,
     history: list | None = None,
     output_model: type[T] = AgentResult,
+    registry: ToolRegistry | None = None,
+    tags: Iterable[str] | None = None,
 ) -> AgentRun[T]:
     """Run the ReAct loop until the model submits a valid `output_model`.
 
@@ -69,6 +73,9 @@ def react_loop[T: BaseModel](
     `history` is the conversation so far. When given, this turn is appended to
     it in place, so the next call remembers it (that's how chat works).
 
+    `registry` is the tool set (default: create_registry()). `tags` narrows it
+    to the tools this task needs; calls to any other tool are refused.
+
     Raises NoValidResultError on a refusal or when iterations run out.
     """
     config = get_config()
@@ -77,7 +84,11 @@ def react_loop[T: BaseModel](
     if verbose is None:
         verbose = config["TASK_OPERATOR_VERBOSE"]
     client = client or new_client()
-    tools = [*TOOLS, build_submit_tool(output_model)]
+    if registry is None:
+        registry = create_registry()
+    if tags is not None:
+        registry = registry.subset(tags)  # least privilege: offer and run only these
+    tools = [*registry.api_schemas(), build_submit_tool(output_model)]
     messages = history if history is not None else []
     messages.append({"role": "user", "content": task})
     tool_runs: list[ToolRun] = []
@@ -128,7 +139,7 @@ def react_loop[T: BaseModel](
                     )
                     is_error = True
             else:
-                run = execute_tool(block.name, block.input)
+                run = registry.execute(block.name, block.input)
                 tool_runs.append(run)
                 observation, is_error = run.content, run.is_error
             if verbose:

@@ -1,31 +1,24 @@
-"""The tool registry: which tools the agent may use, and how a call is run.
+"""The tool registry (Ch 7): every tool is registered once, in one place.
 
-To add a tool: create a module with a function that returns a Pydantic result
-model, an args model and a SCHEMA built from it, then add one
-(SCHEMA, args model, function) entry below.
+A Tool knows its name, description, args model, function and tags, and builds
+its own API schema. A ToolRegistry hands out schemas, narrows itself to the
+tools with certain tags, and runs calls: validate first, then execute, never
+raise. Which tools exist is decided in catalog.py.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 from pydantic import BaseModel, ValidationError
 
-from task_operator.contracts import format_errors
-from task_operator.tools import calculator, text, weather
+from task_operator.contracts import SUBMIT_TOOL_NAME, format_errors, input_schema
 
-_REGISTERED = [
-    (calculator.SCHEMA, calculator.CalculateArgs, calculator.calculate),
-    (weather.SCHEMA, weather.WeatherArgs, weather.get_weather),
-    (text.SCHEMA, text.CountArgs, text.count_characters),
-]
 
-# What the model is told about (sent with every request).
-TOOLS = [schema for schema, _, _ in _REGISTERED]
-
-# How each tool's arguments are checked, and what runs once they pass.
-TOOL_ARGS = {schema["name"]: args for schema, args, _ in _REGISTERED}
-TOOL_FUNCTIONS = {schema["name"]: func for schema, _, func in _REGISTERED}
+class ToolError(Exception):
+    """An expected failure inside a tool. The message goes to the model as-is,
+    so write it for the model: what went wrong and how to recover."""
 
 
 @dataclass(frozen=True)
@@ -51,18 +44,85 @@ class ToolRun:
         return self.output.model_dump_json()
 
 
-def execute_tool(name: str, tool_input: dict) -> ToolRun:
-    """Validate the arguments, then dispatch the call. Never raises: a failure
-    is recorded as an "Error: ..." message the model can observe and act on."""
-    func = TOOL_FUNCTIONS.get(name)
-    if func is None:
-        return ToolRun(name, tool_input, error=f"Error: unknown tool {name!r}.")
-    # Validation before execution: bad input never reaches the function.
-    try:
-        args = TOOL_ARGS[name].model_validate(tool_input)
-    except ValidationError as e:
-        return ToolRun(name, tool_input, error=f"Error: invalid arguments for {name}: {format_errors(e)}")
-    try:
-        return ToolRun(name, tool_input, output=func(**args.model_dump()))
-    except Exception as e:  # noqa: BLE001 - every failure becomes an observation
-        return ToolRun(name, tool_input, error=f"Error: {type(e).__name__}: {e}")
+@dataclass(frozen=True)
+class Tool:
+    """Everything about one tool, in one object."""
+
+    name: str
+    description: str  # a prompt for the model, not a comment for developers
+    args_model: type[BaseModel]
+    func: Callable[..., BaseModel]
+    tags: frozenset[str] = frozenset()
+
+    def to_api_schema(self) -> dict:
+        """The tool definition sent to the API, generated from the args model."""
+        return {
+            "name": self.name,
+            "description": self.description,
+            "input_schema": input_schema(self.args_model),
+        }
+
+    def run(self, tool_input: dict) -> ToolRun:
+        """Validate the arguments, then call the function. Never raises."""
+        # Validation before execution: bad input never reaches the function.
+        try:
+            args = self.args_model.model_validate(tool_input)
+        except ValidationError as e:
+            return self._failed(tool_input, f"invalid arguments for {self.name}: {format_errors(e)}")
+        try:
+            return ToolRun(self.name, tool_input, output=self.func(**args.model_dump()))
+        except ToolError as e:
+            return self._failed(tool_input, str(e))
+        except Exception as e:  # noqa: BLE001 - every failure becomes an observation
+            return self._failed(tool_input, f"{type(e).__name__}: {e}")
+
+    def _failed(self, tool_input: dict, message: str) -> ToolRun:
+        return ToolRun(self.name, tool_input, error=f"Error: {message}")
+
+
+class ToolRegistry:
+    """The tools one agent may use, by name."""
+
+    def __init__(self, tools: Iterable[Tool] = ()) -> None:
+        self._tools: dict[str, Tool] = {}
+        for tool in tools:
+            self._add(tool)
+
+    def register(
+        self,
+        name: str,
+        description: str,
+        args_model: type[BaseModel],
+        func: Callable[..., BaseModel],
+        tags: Iterable[str] = (),
+    ) -> None:
+        """Register a tool in one call: schema, validation and dispatch follow."""
+        self._add(Tool(name, description, args_model, func, frozenset(tags)))
+
+    def _add(self, tool: Tool) -> None:
+        if tool.name == SUBMIT_TOOL_NAME:
+            raise ValueError(f"{SUBMIT_TOOL_NAME!r} is reserved for the agent's final answer.")
+        if tool.name in self._tools:
+            raise ValueError(f"Tool {tool.name!r} is already registered.")
+        self._tools[tool.name] = tool
+
+    def subset(self, tags: Iterable[str]) -> ToolRegistry:
+        """Only the tools carrying at least one of `tags`. Least privilege: a
+        task gets the tools it needs, and calls to anything else are refused."""
+        wanted = set(tags)
+        return ToolRegistry(tool for tool in self._tools.values() if tool.tags & wanted)
+
+    def api_schemas(self) -> list[dict]:
+        """Tool definitions for the API."""
+        return [tool.to_api_schema() for tool in self._tools.values()]
+
+    def execute(self, name: str, tool_input: dict) -> ToolRun:
+        """Run a tool by name. A tool this registry doesn't hold is an error,
+        even if it exists elsewhere - that's how tag filtering is enforced."""
+        tool = self._tools.get(name)
+        if tool is None:
+            available = ", ".join(self._tools) or "none"
+            return ToolRun(
+                name, tool_input, error=f"Error: unknown tool {name!r}. Available tools: {available}."
+            )
+        return tool.run(tool_input)

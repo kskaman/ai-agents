@@ -68,6 +68,7 @@ def test_load_config_applies_defaults():
         "ANTHROPIC_API_KEY": "sk-test",
         "TASK_OPERATOR_MAX_ITERATIONS": 10,
         "TASK_OPERATOR_VERBOSE": True,
+        "TASK_OPERATOR_ALLOWED_DIRS": "",
     }
 
 

@@ -7,7 +7,7 @@ from task_operator.agent import NoValidResultError, react_loop
 from task_operator.agent.react_loop import ACCEPTED, REDIRECT
 from task_operator.config import get_config
 from task_operator.contracts import AgentResult
-from task_operator.tools import CityWeather
+from task_operator.tools import CityWeather, LineCount, SandboxConfig, create_registry
 from tests.unit.fakes import (
     FakeClient,
     response,
@@ -35,7 +35,10 @@ def test_submit_tool_is_offered_with_the_other_tools():
     client = FakeClient([submit()])
     react_loop("hi", verbose=False, client=client)
     names = [t["name"] for t in client.calls[0]["tools"]]
-    assert names == ["calculate", "get_weather", "count_characters", "submit_result"]
+    assert names == [
+        "calculate", "get_weather", "count_characters",
+        "read_file", "list_directory", "count_lines", "shell_command", "submit_result",
+    ]
 
 
 def test_accepted_submit_is_answered_so_history_stays_valid():
@@ -234,3 +237,35 @@ def test_model_cannot_claim_tools_it_did_not_run():
     assert feedback["is_error"] is True
     assert "tools_used: Extra inputs are not permitted" in feedback["content"]
     assert run.tools_used == []
+
+
+def test_tags_limit_which_tools_are_offered_and_run():
+    """With tags=["math"], the model is only told about calculate, and a call
+    to another tool is refused even though it exists - least privilege."""
+    client = FakeClient(
+        [
+            response("tool_use", tool_use_block("t1", "get_weather", {"city": "Tokyo"})),
+            submit(),
+        ]
+    )
+    run = react_loop("weather?", verbose=False, client=client, tags=["math"])
+    assert [t["name"] for t in client.calls[0]["tools"]] == ["calculate", "submit_result"]
+    [refused] = client.calls[1]["messages"][-1]["content"]
+    assert refused["is_error"] is True
+    assert refused["content"] == "Error: unknown tool 'get_weather'. Available tools: calculate."
+    assert run.tools_used == []
+
+
+def test_loop_uses_the_registry_it_is_given(tmp_path):
+    """The tool set is the shell's choice: pass a registry (here with a
+    sandbox in a temp folder) and the loop runs tools from it."""
+    (tmp_path / "notes.txt").write_text("a\nb\n", encoding="utf-8")
+    registry = create_registry(SandboxConfig(allowed_dirs=(tmp_path,)))
+    client = FakeClient(
+        [
+            response("tool_use", tool_use_block("t1", "count_lines", {"path": "notes.txt"})),
+            submit("2 lines"),
+        ]
+    )
+    run = react_loop("lines?", verbose=False, client=client, registry=registry)
+    assert run.outputs(LineCount) == [LineCount(path="notes.txt", lines=2)]
