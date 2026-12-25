@@ -1,0 +1,42 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "A foreman made of code",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "ch11-many-hands.html",
+    "legend": {
+      "entries": {
+        "backend": { "label": "A worker using the model" },
+        "messagebus": { "label": "Foreman" },
+        "security": { "label": "Stop" },
+        "frontend": { "label": "Report" }
+      }
+    }
+  },
+  "layout": { "mode": "auto" },
+  "lanes": [
+    { "id": "a", "label": "Worker A" },
+    { "id": "f", "label": "Foreman: your code" },
+    { "id": "b", "label": "Worker B" },
+    { "id": "x", "label": "Trouble", "variant": "exception" }
+  ],
+  "mainPath": ["share", "wa", "gather", "rank"],
+  "nodes": [
+    { "id": "share", "lane": "f", "type": "messagebus", "label": "Hand out files", "sublabel": "to whoever is free" },
+    { "id": "wa", "lane": "a", "type": "backend", "label": "Inspect a file", "sublabel": "own conversation" },
+    { "id": "wb", "lane": "b", "type": "backend", "label": "Inspect a file", "sublabel": "own conversation" },
+    { "id": "gather", "lane": "f", "type": "messagebus", "label": "Gather results", "sublabel": "in the first order" },
+    { "id": "rank", "lane": "f", "type": "frontend", "label": "Order and report", "sublabel": "needs every result" },
+    { "id": "stop", "lane": "x", "type": "security", "label": "Stop and say so", "sublabel": "finished work is saved" }
+  ],
+  "edges": [
+    { "id": "share-wa", "from": "share", "to": "wa", "label": "file 1", "variant": "emphasis" },
+    { "id": "share-wb", "from": "share", "to": "wb", "label": "file 2", "variant": "default" },
+    { "id": "wa-gather", "from": "wa", "to": "gather", "label": "notes", "variant": "emphasis" },
+    { "id": "wb-gather", "from": "wb", "to": "gather", "label": "notes", "variant": "default" },
+    { "id": "gather-rank", "from": "gather", "to": "rank", "label": "all succeeded", "variant": "emphasis" },
+    { "id": "gather-stop", "from": "gather", "to": "stop", "label": "any failed", "variant": "security", "role": "error" }
+  ]
+}

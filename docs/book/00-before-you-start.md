@@ -32,6 +32,7 @@ No picture is perfect. A real model isn't a person, and it doesn't want or inten
 | 8 | What should it remember next time? | `memory.py`, a box of cards |
 | 9 | Do the parts work together on real code? | `reviewer.py`, a complete agent |
 | 10 | Would a second agent catch the mistakes? | `second_reader.py`, and a way to keep score |
+| 11 | Can several agents work at once? | `many_hands.py`, a foreman made of code |
 
 ## Set up
 
@@ -50,7 +51,7 @@ When a code block starts with a file name, such as `# agent.py`, save it under t
 1. **Plan before you edit.** A wrong plan costs a message to fix. Wrong code costs a review and a rewrite.
 2. **Check before you believe.** An agent saying "done" is a claim. A passing test is evidence.
 
-You'll spend much of the next ten chapters teaching a program the second habit.
+You'll spend much of the next eleven chapters teaching a program the second habit.
 
 ## Where this comes from
 

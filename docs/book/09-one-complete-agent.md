@@ -191,17 +191,23 @@ def search_tool(files):
                 "Use it to see where a function is used or a value is checked.", SearchFor, search)
 
 
-def inspect_all(files, model, job):
-    """One fresh conversation for each file."""
-    toolbox = Toolbox([search_tool(files)])
+def inspect(file, files, model, job):
+    """One fresh conversation about one file. The model may search all of `files`."""
+    step = Step(f"inspect {file.name.replace('/', '__')}", INSPECT, takes=File,
+                gives=notes_on(file.text), toolbox=Toolbox([search_tool(files)]), model=model)
     found = []
-    for file in files:
-        step = Step(f"inspect {file.name.replace('/', '__')}", INSPECT, takes=File,
-                    gives=notes_on(file.text), toolbox=toolbox, model=model)
-        for problem in SavedPipeline(job, step).run(file).problems:
-            line = file.text[: file.text.index(problem.quote)].count("\n") + 1
-            found.append(Found(number=len(found) + 1, file=file.name, line=line, **problem.model_dump()))
+    for problem in SavedPipeline(job, step).run(file).problems:
+        line = file.text[: file.text.index(problem.quote)].count("\n") + 1
+        found.append(Found(number=0, file=file.name, line=line, **problem.model_dump()))
     return found
+
+
+def numbered(found):
+    return [problem.model_copy(update={"number": n}) for n, problem in enumerate(found, 1)]
+
+
+def inspect_all(files, model, job):
+    return numbered([problem for file in files for problem in inspect(file, files, model, job)])
 
 
 def rank(found, model, job, memory, today):
@@ -235,7 +241,7 @@ def write_report(files, left_out, found, reason):
     return "\n".join(lines)
 ```
 
-It's the longest listing in the guide, and most of it is ordinary Python: finding files and arranging text. The model is used in just two places, `inspect_all` and `rank`. You've met everything they use:
+It's the longest listing in the guide, and most of it is ordinary Python: finding files and arranging text. The model is used in just two places, `inspect` and `rank`. You've met everything they use:
 
 | What they use | From |
 | --- | --- |

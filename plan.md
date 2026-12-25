@@ -69,7 +69,8 @@
 - [x] Chapter 9: one complete agent, a code reviewer whose quotes are checked (inspired by book Ch 11)
 - [ ] Run `review_project.py` from Chapter 9 with the real model on a small folder (costs money)
 - [x] Chapter 10: a second agent that checks the first, and scoring it (inspired by book Ch 12)
-- [ ] Next chapter: several agents working at once (book Ch 13)
+- [x] Chapter 11: several agents working at once (inspired by book Ch 13)
+- [ ] Next chapter: letting an agent change things, and when it must ask first
 - Rebuild the page from `docs/book/` after editing a chapter:
   `pandoc [0-9]*.md -f gfm -s --toc --toc-depth=1 --embed-resources --css style.css --metadata title="Build an AI agent from scratch" --metadata subtitle="A hands-on guide" --metadata lang=en -o book.html`
 
@@ -93,3 +94,7 @@
 ## Chapter 12 - From One Agent to Many
 
 - [ ] Not started in Task Operator: score a single agent first, then decide whether a second one earns its cost
+
+## Chapter 13 - Orchestration Patterns
+
+- [ ] Not started in Task Operator: only worth it once there are steps that can run side by side
