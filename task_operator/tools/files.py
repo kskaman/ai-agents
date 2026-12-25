@@ -108,7 +108,7 @@ def _not_found(path: str, resolved: Path, sandbox: SandboxConfig) -> ToolError:
     return ToolError(f"file not found: {path!r}. {hint} Check the path, or use list_directory.")
 
 
-def _open_text_file(path: str, sandbox: SandboxConfig) -> Path:
+def _resolve_file(path: str, sandbox: SandboxConfig) -> Path:
     """Resolve `path` in the sandbox and check it is an existing file."""
     resolved = sandbox.resolve(path)
     if resolved.is_dir():
@@ -120,7 +120,7 @@ def _open_text_file(path: str, sandbox: SandboxConfig) -> Path:
 
 def read_file(path: str, *, sandbox: SandboxConfig) -> FileContents:
     """Read a text file, cut to sandbox.max_file_chars characters."""
-    resolved = _open_text_file(path, sandbox)
+    resolved = _resolve_file(path, sandbox)
     limit = sandbox.max_file_chars
     try:
         with resolved.open(encoding="utf-8") as f:
@@ -160,7 +160,7 @@ def list_directory(path: str = ".", *, sandbox: SandboxConfig) -> DirectoryListi
 
 def count_lines(path: str, *, sandbox: SandboxConfig) -> LineCount:
     """Count the lines of a text file without returning its contents."""
-    resolved = _open_text_file(path, sandbox)
+    resolved = _resolve_file(path, sandbox)
     try:
         with resolved.open(encoding="utf-8") as f:
             lines = sum(1 for _ in f)

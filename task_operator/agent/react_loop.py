@@ -8,7 +8,7 @@ The *deterministic shell* (this loop) owns:
   - the output contract: the turn ends only on a *valid* submit_result call
 
 The *probabilistic core* (brain.think) only decides what to think and which
-tool to call next. Everything it "does" goes through registry.execute().
+tool to call next. Every call except submit_result runs through registry.execute().
 """
 
 from __future__ import annotations
@@ -31,8 +31,8 @@ ACCEPTED = "Result accepted."
 
 
 class NoValidResultError(RuntimeError):
-    """The model never produced output that passed the contract. Parse or die:
-    the caller gets an exception, never a half-valid result."""
+    """The model never produced output that passed the contract. The caller
+    gets this exception, never a half-valid result."""
 
 
 @dataclass
@@ -57,7 +57,7 @@ class AgentRun[T: BaseModel]:
 def react_loop[T: BaseModel](
     task: str,
     max_iterations: int | None = None,
-    verbose: bool = True,
+    verbose: bool | None = None,
     client=None,
     history: list | None = None,
     output_model: type[T] = AgentResult,

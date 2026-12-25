@@ -87,6 +87,17 @@ def test_unexpected_crash_shows_the_exception_type():
     assert run.content == "Error: ZeroDivisionError: division by zero"
 
 
+@pytest.mark.parametrize("bad", [None, "just text"])
+def test_a_tool_without_a_typed_result_is_an_error(bad):
+    """A tool that forgets to return its result model is marked as failed, so
+    the model isn't told that a broken call succeeded."""
+    registry = ToolRegistry([Tool("broken", "Broken.", EchoArgs, lambda text: bad)])
+    run = registry.execute("broken", {"text": "hi"})
+    assert run.is_error is True
+    assert run.output is None
+    assert run.content.startswith("Error: broken returned")
+
+
 def test_unknown_tool_lists_the_available_ones():
     """Asking for a tool the registry doesn't hold returns a clear error
     that tells the model what it can use instead."""

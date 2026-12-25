@@ -40,7 +40,7 @@ class ToolRun:
     def content(self) -> str:
         """What the model observes: the typed result as JSON, or the error."""
         if self.output is None:
-            return self.error or "Error: the tool returned nothing."
+            return self.error
         return self.output.model_dump_json()
 
 
@@ -70,11 +70,18 @@ class Tool:
         except ValidationError as e:
             return self._failed(tool_input, f"invalid arguments for {self.name}: {format_errors(e)}")
         try:
-            return ToolRun(self.name, tool_input, output=self.func(**args.model_dump()))
+            output = self.func(**args.model_dump())
         except ToolError as e:
             return self._failed(tool_input, str(e))
         except Exception as e:  # noqa: BLE001 - every failure becomes an observation
             return self._failed(tool_input, f"{type(e).__name__}: {e}")
+        if not isinstance(output, BaseModel):
+            return self._failed(
+                tool_input,
+                f"{self.name} returned {type(output).__name__} instead of a result. "
+                "This is a bug in the tool, so calling it again won't help.",
+            )
+        return ToolRun(self.name, tool_input, output=output)
 
     def _failed(self, tool_input: dict, message: str) -> ToolRun:
         return ToolRun(self.name, tool_input, error=f"Error: {message}")
@@ -118,7 +125,7 @@ class ToolRegistry:
 
     def execute(self, name: str, tool_input: dict) -> ToolRun:
         """Run a tool by name. A tool this registry doesn't hold is an error,
-        even if it exists elsewhere - that's how tag filtering is enforced."""
+        even if it exists elsewhere. That is how tag filtering is enforced."""
         tool = self._tools.get(name)
         if tool is None:
             available = ", ".join(self._tools) or "none"

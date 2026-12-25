@@ -20,16 +20,6 @@ from task_operator.tools.registry import ToolError
 BLOCKED_NAMES = (".env", ".env.*", ".git")
 
 
-def _inside(path: Path, folder: Path) -> bool:
-    """True if `path` is `folder` or below it. Compares whole path parts, so
-    /project2 is not inside /project (a plain startswith() would say it is)."""
-    p, f = os.path.normcase(path), os.path.normcase(folder)
-    try:
-        return os.path.commonpath([p, f]) == f
-    except ValueError:  # different drives on Windows
-        return False
-
-
 @dataclass(frozen=True)
 class SandboxConfig:
     """The boundaries for file tools: which folders, and how much to read."""
@@ -76,7 +66,8 @@ class SandboxConfig:
         if not candidate.is_absolute():
             candidate = self.root / candidate
         resolved = candidate.resolve()
-        folder = next((d for d in self.allowed_dirs if _inside(resolved, d)), None)
+        # is_relative_to compares whole parts, so /project2 is not inside /project.
+        folder = next((d for d in self.allowed_dirs if resolved.is_relative_to(d)), None)
         if folder is None:
             raise ToolError(
                 f"access denied: {path!r} is outside the allowed folders. {self.describe()}"
@@ -97,6 +88,6 @@ class SandboxConfig:
 
     def display(self, path: Path) -> str:
         """A short path for results: relative to the root when possible."""
-        if _inside(path, self.root):
+        if path.is_relative_to(self.root):
             return path.relative_to(self.root).as_posix() or "."
         return str(path)

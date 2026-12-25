@@ -269,3 +269,13 @@ def test_loop_uses_the_registry_it_is_given(tmp_path):
     )
     run = react_loop("lines?", verbose=False, client=client, registry=registry)
     assert run.outputs(LineCount) == [LineCount(path="notes.txt", lines=2)]
+
+
+@pytest.mark.parametrize(("setting", "printed"), [("true", True), ("false", False)])
+def test_loop_reads_verbose_from_config(monkeypatch, capsys, setting, printed):
+    """Without an explicit verbose argument, TASK_OPERATOR_VERBOSE decides
+    whether the steps are printed."""
+    monkeypatch.setenv("TASK_OPERATOR_VERBOSE", setting)
+    get_config.cache_clear()
+    react_loop("hi", client=FakeClient([submit()]))
+    assert ("--- Iteration 1 ---" in capsys.readouterr().out) is printed
