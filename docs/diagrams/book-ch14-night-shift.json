@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "A night shift that always leaves a note",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "ch14-night-shift.html",
+    "legend": {
+      "entries": {
+        "external": { "label": "You" },
+        "security": { "label": "The note" },
+        "backend": { "label": "Uses the model" },
+        "frontend": { "label": "Separate check" },
+        "messagebus": { "label": "Waiting" }
+      }
+    }
+  },
+  "layout": { "mode": "auto" },
+  "lanes": [
+    { "id": "n", "label": "At night" },
+    { "id": "w", "label": "Brief trouble", "variant": "exception" },
+    { "id": "m", "label": "In the morning" }
+  ],
+  "mainPath": ["start", "work", "note", "check", "you"],
+  "nodes": [
+    { "id": "start", "lane": "n", "type": "security", "label": "Note: running", "sublabel": "written first" },
+    { "id": "work", "lane": "n", "type": "backend", "label": "Do the work", "sublabel": "within its limits" },
+    { "id": "note", "lane": "n", "type": "security", "label": "Final note", "sublabel": "how it went" },
+    { "id": "wait", "lane": "w", "type": "messagebus", "label": "Wait", "sublabel": "longer each time" },
+    { "id": "check", "lane": "m", "type": "frontend", "label": "Read the note", "sublabel": "is it from today?" },
+    { "id": "you", "lane": "m", "type": "external", "label": "One line for you", "sublabel": "good days too" }
+  ],
+  "edges": [
+    { "id": "start-work", "from": "start", "to": "work", "label": "begin", "variant": "emphasis" },
+    { "id": "work-note", "from": "work", "to": "note", "label": "ends", "variant": "emphasis" },
+    { "id": "work-wait", "from": "work", "to": "wait", "label": "no network", "variant": "security", "role": "error" },
+    { "id": "wait-work", "from": "wait", "to": "work", "label": "try again", "variant": "dashed", "role": "return" },
+    { "id": "note-check", "from": "note", "to": "check", "label": "breakfast", "variant": "emphasis" },
+    { "id": "start-check", "from": "start", "to": "check", "label": "it died", "variant": "security", "role": "error" },
+    { "id": "check-you", "from": "check", "to": "you", "label": "tell", "variant": "emphasis" }
+  ]
+}
