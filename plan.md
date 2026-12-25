@@ -64,10 +64,16 @@
 
 - [x] Chapters 1-6: why, shell and core, loop, contracts, tools, pipelines (inspired by book Ch 3-8)
 - [x] Diagrams: sources in `docs/diagrams/book-*.json`, exported to `docs/book/images/`
-- [ ] Next chapter: saving work between runs (state)
+- [x] Chapter 7: saving work and resuming a pipeline (inspired by book Ch 9)
+- [ ] Next chapter: memory across jobs (book Ch 10)
 - Rebuild the page from `docs/book/` after editing a chapter:
   `pandoc 0*.md -f gfm -s --toc --toc-depth=1 --embed-resources --css style.css --metadata title="Build an AI agent from scratch" --metadata subtitle="A hands-on guide" --metadata lang=en -o book.html`
 
 ## Chapter 8 - Designing the Execution Model
 
 - [ ] Not started in Task Operator: `Step` / `Pipeline`, a system prompt per step
+
+## Chapter 9 - State Management
+
+- [ ] Not started in Task Operator: needs the Ch 8 pipeline first, then saved step results and resume
+- [ ] Save the chat `history` so a conversation can continue after `/exit`

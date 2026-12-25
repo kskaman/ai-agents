@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Resuming a job",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "ch07-resume.html",
+    "legend": {
+      "entries": {
+        "backend": { "label": "The model at work" },
+        "security": { "label": "Check or stop" },
+        "database": { "label": "Saved on disk" },
+        "external": { "label": "Input" },
+        "frontend": { "label": "Handed on" }
+      }
+    }
+  },
+  "layout": { "mode": "auto" },
+  "lanes": [
+    { "id": "c", "label": "Your code" },
+    { "id": "w", "label": "Work" },
+    { "id": "x", "label": "Trouble", "variant": "exception" }
+  ],
+  "mainPath": ["input", "check", "run", "save", "next"],
+  "nodes": [
+    { "id": "input", "lane": "c", "type": "external", "label": "Step's input", "sublabel": "from the step before" },
+    { "id": "check", "lane": "c", "type": "security", "label": "Saved result?", "sublabel": "fingerprint matches" },
+    { "id": "run", "lane": "w", "type": "backend", "label": "Run the step", "sublabel": "costs money" },
+    { "id": "save", "lane": "w", "type": "database", "label": "Save the result", "sublabel": "one file per step" },
+    { "id": "next", "lane": "c", "type": "frontend", "label": "Next step", "sublabel": "gets the result" },
+    { "id": "stop", "lane": "x", "type": "security", "label": "Program stops", "sublabel": "saved files remain" }
+  ],
+  "edges": [
+    { "id": "input-check", "from": "input", "to": "check", "label": "look", "variant": "emphasis" },
+    { "id": "check-run", "from": "check", "to": "run", "label": "no", "variant": "emphasis" },
+    { "id": "run-save", "from": "run", "to": "save", "label": "valid", "variant": "emphasis" },
+    { "id": "save-next", "from": "save", "to": "next", "label": "go on", "variant": "emphasis" },
+    { "id": "check-next", "from": "check", "to": "next", "label": "yes: reuse it", "variant": "default", "role": "branch" },
+    { "id": "run-stop", "from": "run", "to": "stop", "label": "fails", "variant": "security", "role": "error" },
+    { "id": "stop-check", "from": "stop", "to": "check", "label": "run again", "variant": "dashed", "role": "return" }
+  ]
+}

@@ -360,4 +360,4 @@ What's missing is the `Pipeline` that checks the joints between steps, and a way
 
 Take a look at your folder. You have a loop, a set of contracts, a toolbox with a fence, and a pipeline. There's no framework in it, and you know why each line is there.
 
-It still forgets everything when the program stops. If a pipeline fails at step 3, you start again from step 1. Saving work along the way is the natural next thing to build.
+It still forgets everything when the program stops. If a pipeline fails at step 3, you start again from step 1. In Chapter 7 we'll save the work along the way.
