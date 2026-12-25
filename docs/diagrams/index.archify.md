@@ -9,8 +9,8 @@ Task Operator is a Python agent you chat with in the terminal. The model chooses
 @answer scope="Chapters 5 to 7 of Building Agentic Systems"
 @meta locale=en
 @source catalog title="Tool catalog" path=task_operator/tools/catalog.py lines=20:116
-@source registry title="Tool registry" path=task_operator/tools/registry.py lines=83:128
-@source sandbox title="Sandbox" path=task_operator/tools/sandbox.py lines=71:96
+@source registry title="Tool registry" path=task_operator/tools/registry.py lines=90:135
+@source sandbox title="Sandbox" path=task_operator/tools/sandbox.py lines=61:87
 @source shell title="Shell tool" path=task_operator/tools/shell.py lines=20:103
 @source loop title="Agent loop" path=task_operator/agent/react_loop.py lines=57:164
 @source config title="Settings" path=task_operator/config/config.py lines=16:23
@@ -85,10 +85,8 @@ Set these in `.env`. They are checked once at startup [](source:config).
 | --- | --- |
 | `ANTHROPIC_API_KEY` | Your API key. Required. |
 | `TASK_OPERATOR_MAX_ITERATIONS` | Most steps in one turn. Default: 10. |
+| `TASK_OPERATOR_VERBOSE` | Whether the loop prints its steps [](source:loop). Default: on. |
 | `TASK_OPERATOR_ALLOWED_DIRS` | Folders the file tools may read, separated by `;` on Windows. Default: the current folder. |
-
-@callout level=warning title="TASK_OPERATOR_VERBOSE has no effect"
-| The setting is accepted, but `react_loop` always prints its steps unless the caller passes `verbose=False` [](source:loop). |
 
 ## Where does the code live? {#layout}
 
@@ -101,7 +99,7 @@ Set these in `.env`. They are checked once at startup [](source:config).
 | `contracts/` | The shape a final answer must have |
 | `config/` | Settings from `.env` |
 
-Two diagrams in this folder show more: `architecture.html` has every module and its connections, and `chat-turn.html` follows one message from question to answer.
+Two diagrams in this folder show more: `architecture.html` has every module and its connections, and `chat-turn.html` follows one message from question to answer. To learn how an agent like this is built, read the hands-on guide in `book/book.html`.
 
 ## Where are the project files for Claude Code? {#claude-files}
 

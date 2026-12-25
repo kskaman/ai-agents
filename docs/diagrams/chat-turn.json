@@ -10,7 +10,7 @@
       "url": "https://github.com/kskaman/ai-agents.git",
       "provider": "github",
       "link_mode": "web",
-      "revision": "c07029661bc20ceb4d0c19ce6e3c41fe5e5ad0ee"
+      "revision": "714675892c3680b52ff127bb0ff275a6293efd2f"
     }
   },
   "participants": [
@@ -84,14 +84,14 @@
       "sources": [
         {
           "path": "task_operator/tools/registry.py",
-          "line": 119,
-          "end_line": 128,
+          "line": 126,
+          "end_line": 135,
           "label": "execute"
         },
         {
           "path": "task_operator/tools/registry.py",
           "line": 65,
-          "end_line": 80,
+          "end_line": 84,
           "label": "validate + run"
         }
       ]
