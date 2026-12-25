@@ -1,0 +1,42 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Which test after which change",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "ch13-testing.html",
+    "legend": {
+      "entries": {
+        "external": { "label": "You" },
+        "security": { "label": "Exact, free test" },
+        "backend": { "label": "Uses the real model" },
+        "frontend": { "label": "Kept" },
+        "messagebus": { "label": "Taken back" }
+      }
+    }
+  },
+  "layout": { "mode": "auto" },
+  "lanes": [
+    { "id": "f", "label": "Free and exact" },
+    { "id": "e", "label": "Costs money, varies" },
+    { "id": "x", "label": "Got worse", "variant": "exception" }
+  ],
+  "mainPath": ["change", "exact", "replay", "keep"],
+  "nodes": [
+    { "id": "change", "lane": "f", "type": "external", "label": "You change it", "sublabel": "anything at all" },
+    { "id": "exact", "lane": "f", "type": "security", "label": "Exact tests", "sublabel": "do promises hold?" },
+    { "id": "replay", "lane": "f", "type": "security", "label": "Replay", "sublabel": "recorded talks" },
+    { "id": "keep", "lane": "f", "type": "frontend", "label": "Keep it", "sublabel": "nothing got worse" },
+    { "id": "exam", "lane": "e", "type": "backend", "label": "Exam", "sublabel": "old against new" },
+    { "id": "undo", "lane": "x", "type": "messagebus", "label": "Take it back", "sublabel": "or repair it" }
+  ],
+  "edges": [
+    { "id": "change-exact", "from": "change", "to": "exact", "label": "always", "variant": "emphasis" },
+    { "id": "exact-replay", "from": "exact", "to": "replay", "label": "only code", "variant": "emphasis" },
+    { "id": "replay-keep", "from": "replay", "to": "keep", "label": "same", "variant": "emphasis" },
+    { "id": "exact-exam", "from": "exact", "to": "exam", "label": "wording or model", "variant": "default", "role": "branch" },
+    { "id": "exam-keep", "from": "exam", "to": "keep", "label": "as good or better", "variant": "default" },
+    { "id": "exam-undo", "from": "exam", "to": "undo", "label": "worse", "variant": "security", "role": "error" }
+  ]
+}
