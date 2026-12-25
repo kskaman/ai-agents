@@ -1,0 +1,132 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "The shell around the model",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "ch02-shell-and-core.html",
+    "legend": {
+      "entries": {
+        "backend": {
+          "label": "The model"
+        },
+        "security": {
+          "label": "Check or refusal"
+        },
+        "database": {
+          "label": "Tool"
+        },
+        "external": {
+          "label": "You"
+        }
+      }
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "lanes": [
+    {
+      "id": "core",
+      "label": "The core: the model"
+    },
+    {
+      "id": "shell",
+      "label": "The shell: your code"
+    },
+    {
+      "id": "no",
+      "label": "Refused",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "ask",
+    "model",
+    "check",
+    "run"
+  ],
+  "nodes": [
+    {
+      "id": "ask",
+      "lane": "shell",
+      "type": "external",
+      "label": "Your question",
+      "sublabel": "typed in the chat"
+    },
+    {
+      "id": "model",
+      "lane": "core",
+      "type": "backend",
+      "label": "Model",
+      "sublabel": "reads and writes text"
+    },
+    {
+      "id": "check",
+      "lane": "shell",
+      "type": "security",
+      "label": "Allowed?",
+      "sublabel": "tool, inputs, limits"
+    },
+    {
+      "id": "run",
+      "lane": "shell",
+      "type": "database",
+      "label": "Run the tool",
+      "sublabel": "ordinary code"
+    },
+    {
+      "id": "refuse",
+      "lane": "no",
+      "type": "security",
+      "label": "Refusal",
+      "sublabel": "explained to the model"
+    }
+  ],
+  "edges": [
+    {
+      "id": "ask-model",
+      "from": "ask",
+      "to": "model",
+      "label": "question",
+      "variant": "emphasis"
+    },
+    {
+      "id": "model-check",
+      "from": "model",
+      "to": "check",
+      "label": "request",
+      "variant": "emphasis"
+    },
+    {
+      "id": "check-run",
+      "from": "check",
+      "to": "run",
+      "label": "yes",
+      "variant": "emphasis"
+    },
+    {
+      "id": "run-model",
+      "from": "run",
+      "to": "model",
+      "label": "result",
+      "variant": "dashed"
+    },
+    {
+      "id": "check-refuse",
+      "from": "check",
+      "to": "refuse",
+      "label": "no",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "refuse-model",
+      "from": "refuse",
+      "to": "model",
+      "label": "reason",
+      "variant": "dashed"
+    }
+  ]
+}

@@ -1,0 +1,145 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "The agent loop",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "ch03-agent-loop.html",
+    "legend": {
+      "entries": {
+        "backend": {
+          "label": "The model"
+        },
+        "security": {
+          "label": "Check or refusal"
+        },
+        "database": {
+          "label": "Tool"
+        },
+        "external": {
+          "label": "You"
+        },
+        "frontend": {
+          "label": "Finished answer"
+        },
+        "messagebus": {
+          "label": "Memory"
+        }
+      }
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "lanes": [
+    {
+      "id": "m",
+      "label": "Model"
+    },
+    {
+      "id": "s",
+      "label": "Your code"
+    },
+    {
+      "id": "x",
+      "label": "Safety limit",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "q",
+    "reason",
+    "act",
+    "observe"
+  ],
+  "nodes": [
+    {
+      "id": "q",
+      "lane": "s",
+      "type": "external",
+      "label": "Question",
+      "sublabel": "starts the messages"
+    },
+    {
+      "id": "reason",
+      "lane": "m",
+      "type": "backend",
+      "label": "Reason",
+      "sublabel": "what do I need?"
+    },
+    {
+      "id": "act",
+      "lane": "s",
+      "type": "database",
+      "label": "Act",
+      "sublabel": "run the tool"
+    },
+    {
+      "id": "observe",
+      "lane": "s",
+      "type": "messagebus",
+      "label": "Observe",
+      "sublabel": "add result to messages"
+    },
+    {
+      "id": "answer",
+      "lane": "m",
+      "type": "frontend",
+      "label": "Answer",
+      "sublabel": "no tool needed"
+    },
+    {
+      "id": "stop",
+      "lane": "x",
+      "type": "security",
+      "label": "Stop",
+      "sublabel": "too many rounds"
+    }
+  ],
+  "edges": [
+    {
+      "id": "q-reason",
+      "from": "q",
+      "to": "reason",
+      "label": "send",
+      "variant": "emphasis"
+    },
+    {
+      "id": "reason-act",
+      "from": "reason",
+      "to": "act",
+      "label": "tool request",
+      "variant": "emphasis"
+    },
+    {
+      "id": "act-observe",
+      "from": "act",
+      "to": "observe",
+      "label": "result",
+      "variant": "emphasis"
+    },
+    {
+      "id": "observe-reason",
+      "from": "observe",
+      "to": "reason",
+      "label": "next round",
+      "variant": "default"
+    },
+    {
+      "id": "reason-answer",
+      "from": "reason",
+      "to": "answer",
+      "label": "ready",
+      "variant": "default"
+    },
+    {
+      "id": "observe-stop",
+      "from": "observe",
+      "to": "stop",
+      "label": "limit reached",
+      "variant": "security",
+      "role": "error"
+    }
+  ]
+}

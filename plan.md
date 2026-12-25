@@ -45,6 +45,7 @@
       folder), resolve-then-compare path check, `.env` / `.env.*` / `.git` blocked
 - [x] File tools: `read_file` (truncated + marked), `list_directory`, `count_lines`
 - [x] `ToolError`: errors written for the model (missing file lists the folder)
+- [x] A tool that returns no typed result is recorded as an error
 - [x] Tags: `react_loop(..., tags=[...])` offers and runs only those tools
 - [ ] Add `TASK_OPERATOR_ALLOWED_DIRS=` to `.env.example` (by hand: Claude can't edit it)
 - [x] `shell_command` tool: read-only `git status` / `git log` / `git ls-files`, allowlisted
@@ -58,3 +59,15 @@
 - [ ] Exercise: point `TASK_OPERATOR_ALLOWED_DIRS` at a safe folder; check denied/allowed reads
 - [ ] Exercise: replace a description with "Search for things." and compare tool choices
 - [ ] Exercise: error recovery - ask for a file that doesn't exist and watch the model fix the path
+
+## Guide - Build an AI agent from scratch (`docs/book/`)
+
+- [x] Chapters 1-6: why, shell and core, loop, contracts, tools, pipelines (inspired by book Ch 3-8)
+- [x] Diagrams: sources in `docs/diagrams/book-*.json`, exported to `docs/book/images/`
+- [ ] Next chapter: saving work between runs (state)
+- Rebuild the page from `docs/book/` after editing a chapter:
+  `pandoc 0*.md -f gfm -s --toc --toc-depth=1 --embed-resources --css style.css --metadata title="Build an AI agent from scratch" --metadata subtitle="A hands-on guide" --metadata lang=en -o book.html`
+
+## Chapter 8 - Designing the Execution Model
+
+- [ ] Not started in Task Operator: `Step` / `Pipeline`, a system prompt per step

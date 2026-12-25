@@ -1,0 +1,146 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Three steps with checked hand-overs",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "ch06-pipeline.html",
+    "legend": {
+      "entries": {
+        "backend": {
+          "label": "The model"
+        },
+        "security": {
+          "label": "Check or refusal"
+        }
+      }
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "lanes": [
+    {
+      "id": "s",
+      "label": "Steps"
+    },
+    {
+      "id": "c",
+      "label": "Checks by your code"
+    }
+  ],
+  "mainPath": [
+    "discover",
+    "c1",
+    "analyse",
+    "c2",
+    "recommend",
+    "c3"
+  ],
+  "nodes": [
+    {
+      "id": "discover",
+      "lane": "s",
+      "type": "backend",
+      "label": "Discover",
+      "sublabel": "can list files"
+    },
+    {
+      "id": "c1",
+      "lane": "c",
+      "type": "security",
+      "label": "File list",
+      "sublabel": "contract"
+    },
+    {
+      "id": "analyse",
+      "lane": "s",
+      "type": "backend",
+      "label": "Analyse",
+      "sublabel": "can read files"
+    },
+    {
+      "id": "c2",
+      "lane": "c",
+      "type": "security",
+      "label": "Findings",
+      "sublabel": "contract"
+    },
+    {
+      "id": "recommend",
+      "lane": "s",
+      "type": "backend",
+      "label": "Recommend",
+      "sublabel": "has no tools"
+    },
+    {
+      "id": "c3",
+      "lane": "c",
+      "type": "security",
+      "label": "Advice",
+      "sublabel": "contract"
+    }
+  ],
+  "edges": [
+    {
+      "id": "discover-c1",
+      "from": "discover",
+      "to": "c1",
+      "label": "submit",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c1-analyse",
+      "from": "c1",
+      "to": "analyse",
+      "label": "valid",
+      "variant": "emphasis"
+    },
+    {
+      "id": "analyse-c2",
+      "from": "analyse",
+      "to": "c2",
+      "label": "submit",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c2-recommend",
+      "from": "c2",
+      "to": "recommend",
+      "label": "valid",
+      "variant": "emphasis"
+    },
+    {
+      "id": "recommend-c3",
+      "from": "recommend",
+      "to": "c3",
+      "label": "submit",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c1-discover",
+      "from": "c1",
+      "to": "discover",
+      "label": "fix",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "c2-analyse",
+      "from": "c2",
+      "to": "analyse",
+      "label": "fix",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "c3-recommend",
+      "from": "c3",
+      "to": "recommend",
+      "label": "fix",
+      "variant": "security",
+      "role": "error"
+    }
+  ]
+}

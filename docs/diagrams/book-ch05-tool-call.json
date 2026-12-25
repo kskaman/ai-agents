@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "What happens in a tool call",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "ch05-tool-call.html"
+  },
+  "participants": [
+    {
+      "id": "you",
+      "type": "external",
+      "label": "Your program",
+      "sublabel": "checks and runs"
+    },
+    {
+      "id": "model",
+      "type": "backend",
+      "label": "Model",
+      "sublabel": "reads and writes"
+    },
+    {
+      "id": "tool",
+      "type": "database",
+      "label": "Tool",
+      "sublabel": "ordinary function"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m0",
+      "from": "you",
+      "to": "model",
+      "label": "question + tool menu",
+      "variant": "emphasis",
+      "y": 180
+    },
+    {
+      "id": "m1",
+      "from": "model",
+      "to": "you",
+      "label": "request: read_note",
+      "variant": "return",
+      "y": 212
+    },
+    {
+      "id": "m2",
+      "from": "you",
+      "to": "tool",
+      "label": "checked inputs",
+      "variant": "emphasis",
+      "y": 244
+    },
+    {
+      "id": "m3",
+      "from": "tool",
+      "to": "you",
+      "label": "text, or an error",
+      "variant": "return",
+      "y": 276
+    },
+    {
+      "id": "m4",
+      "from": "you",
+      "to": "model",
+      "label": "tool result",
+      "variant": "emphasis",
+      "y": 308
+    },
+    {
+      "id": "m5",
+      "from": "model",
+      "to": "you",
+      "label": "submit_result",
+      "variant": "return",
+      "y": 340
+    }
+  ]
+}

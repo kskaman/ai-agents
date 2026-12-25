@@ -1,0 +1,107 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Send the form back",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "ch04-contract-loop.html",
+    "legend": {
+      "entries": {
+        "backend": {
+          "label": "The model"
+        },
+        "security": {
+          "label": "Check or refusal"
+        },
+        "frontend": {
+          "label": "Finished answer"
+        }
+      }
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "lanes": [
+    {
+      "id": "m",
+      "label": "Model"
+    },
+    {
+      "id": "s",
+      "label": "Your code"
+    },
+    {
+      "id": "x",
+      "label": "Rejected",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "submit",
+    "check",
+    "use"
+  ],
+  "nodes": [
+    {
+      "id": "submit",
+      "lane": "m",
+      "type": "backend",
+      "label": "Submit answer",
+      "sublabel": "fills in the form"
+    },
+    {
+      "id": "check",
+      "lane": "s",
+      "type": "security",
+      "label": "Fits contract?",
+      "sublabel": "checks every box"
+    },
+    {
+      "id": "use",
+      "lane": "s",
+      "type": "frontend",
+      "label": "Your program",
+      "sublabel": "gets a valid answer"
+    },
+    {
+      "id": "errors",
+      "lane": "x",
+      "type": "security",
+      "label": "Errors",
+      "sublabel": "which box, and why"
+    }
+  ],
+  "edges": [
+    {
+      "id": "submit-check",
+      "from": "submit",
+      "to": "check",
+      "label": "form",
+      "variant": "emphasis"
+    },
+    {
+      "id": "check-use",
+      "from": "check",
+      "to": "use",
+      "label": "yes",
+      "variant": "emphasis"
+    },
+    {
+      "id": "check-errors",
+      "from": "check",
+      "to": "errors",
+      "label": "no",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "errors-submit",
+      "from": "errors",
+      "to": "submit",
+      "label": "try again",
+      "variant": "dashed"
+    }
+  ]
+}
