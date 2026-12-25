@@ -70,7 +70,8 @@
 - [ ] Run `review_project.py` from Chapter 9 with the real model on a small folder (costs money)
 - [x] Chapter 10: a second agent that checks the first, and scoring it (inspired by book Ch 12)
 - [x] Chapter 11: several agents working at once (inspired by book Ch 13)
-- [ ] Next chapter: letting an agent change things, and when it must ask first
+- [x] Chapter 12: letting an agent change things, and when it must ask first
+- [ ] Next chapter: testing an agent whose answers vary
 - Rebuild the page from `docs/book/` after editing a chapter:
   `pandoc [0-9]*.md -f gfm -s --toc --toc-depth=1 --embed-resources --css style.css --metadata title="Build an AI agent from scratch" --metadata subtitle="A hands-on guide" --metadata lang=en -o book.html`
 

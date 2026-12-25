@@ -1,0 +1,43 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Propose, look, then act",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "ch12-asking-first.html",
+    "legend": {
+      "entries": {
+        "backend": { "label": "The model" },
+        "security": { "label": "Check or stop" },
+        "external": { "label": "You" },
+        "database": { "label": "File changed" }
+      }
+    }
+  },
+  "layout": { "mode": "auto" },
+  "lanes": [
+    { "id": "m", "label": "Model" },
+    { "id": "c", "label": "Your code" },
+    { "id": "p", "label": "You" },
+    { "id": "x", "label": "No change", "variant": "exception" }
+  ],
+  "mainPath": ["propose", "fits", "you", "same", "write"],
+  "nodes": [
+    { "id": "propose", "lane": "m", "type": "backend", "label": "Propose an edit", "sublabel": "nothing happens yet" },
+    { "id": "fits", "lane": "c", "type": "security", "label": "Does it fit?", "sublabel": "once, valid Python" },
+    { "id": "you", "lane": "p", "type": "external", "label": "You decide", "sublabel": "see the exact lines" },
+    { "id": "same", "lane": "c", "type": "security", "label": "Still the same?", "sublabel": "as you approved" },
+    { "id": "write", "lane": "c", "type": "database", "label": "Copy, then change", "sublabel": "can be undone" },
+    { "id": "none", "lane": "x", "type": "security", "label": "File left alone", "sublabel": "the safe answer" }
+  ],
+  "edges": [
+    { "id": "propose-fits", "from": "propose", "to": "fits", "label": "form", "variant": "emphasis" },
+    { "id": "fits-you", "from": "fits", "to": "you", "label": "yes", "variant": "emphasis" },
+    { "id": "you-same", "from": "you", "to": "same", "label": "yes", "variant": "emphasis" },
+    { "id": "same-write", "from": "same", "to": "write", "label": "yes", "variant": "emphasis" },
+    { "id": "fits-propose", "from": "fits", "to": "propose", "label": "no: try again", "variant": "security", "role": "error" },
+    { "id": "you-none", "from": "you", "to": "none", "label": "anything else", "variant": "security", "role": "error" },
+    { "id": "same-none", "from": "same", "to": "none", "label": "no", "variant": "security", "role": "error" }
+  ]
+}
