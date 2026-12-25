@@ -1,0 +1,38 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "A second reader",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "ch10-second-reader.html",
+    "legend": {
+      "entries": {
+        "backend": { "label": "A model" },
+        "security": { "label": "Check or rejection" },
+        "frontend": { "label": "In the report" }
+      }
+    }
+  },
+  "layout": { "mode": "auto" },
+  "lanes": [
+    { "id": "m", "label": "Models" },
+    { "id": "c", "label": "Your code" },
+    { "id": "x", "label": "Rejected", "variant": "exception" }
+  ],
+  "mainPath": ["finder", "checker", "evidence", "keep"],
+  "nodes": [
+    { "id": "finder", "lane": "m", "type": "backend", "label": "Finder", "sublabel": "looks for problems" },
+    { "id": "checker", "lane": "m", "type": "backend", "label": "Checker", "sublabel": "fresh conversation" },
+    { "id": "evidence", "lane": "c", "type": "security", "label": "Real evidence?", "sublabel": "quote is in a file" },
+    { "id": "keep", "lane": "c", "type": "frontend", "label": "Keep it", "sublabel": "noted if unsure" },
+    { "id": "reject", "lane": "x", "type": "security", "label": "Take it out", "sublabel": "listed at the end" }
+  ],
+  "edges": [
+    { "id": "finder-checker", "from": "finder", "to": "checker", "label": "one complaint", "variant": "emphasis" },
+    { "id": "checker-evidence", "from": "checker", "to": "evidence", "label": "verdict", "variant": "emphasis" },
+    { "id": "evidence-keep", "from": "evidence", "to": "keep", "label": "real or can't tell", "variant": "emphasis" },
+    { "id": "evidence-checker", "from": "evidence", "to": "checker", "label": "no such line", "variant": "security", "role": "error" },
+    { "id": "evidence-reject", "from": "evidence", "to": "reject", "label": "not real", "variant": "security", "role": "error" }
+  ]
+}

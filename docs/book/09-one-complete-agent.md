@@ -191,10 +191,9 @@ def search_tool(files):
                 "Use it to see where a function is used or a value is checked.", SearchFor, search)
 
 
-def review(folder, model, job, memory, today):
-    files, left_out = collect(folder)
+def inspect_all(files, model, job):
+    """One fresh conversation for each file."""
     toolbox = Toolbox([search_tool(files)])
-
     found = []
     for file in files:
         step = Step(f"inspect {file.name.replace('/', '__')}", INSPECT, takes=File,
@@ -202,16 +201,24 @@ def review(folder, model, job, memory, today):
         for problem in SavedPipeline(job, step).run(file).problems:
             line = file.text[: file.text.index(problem.quote)].count("\n") + 1
             found.append(Found(number=len(found) + 1, file=file.name, line=line, **problem.model_dump()))
+    return found
 
-    reason = ""
-    if found:
-        told = memory.page({problem.file for problem in found}, today)
-        step = Step("rank", f"{RANK}\n\nWhat we've been told before:\n{told or 'Nothing.'}",
-                    takes=AllFound, gives=order_of(len(found)), toolbox=toolbox.only(), model=model)
-        order = SavedPipeline(job, step).run(AllFound(problems=found))
-        found = [found[number - 1] for number in order.numbers]
-        reason = order.reason
 
+def rank(found, model, job, memory, today):
+    """The same problems, most urgent first, and the reason."""
+    if not found:
+        return [], ""
+    told = memory.page({problem.file for problem in found}, today) or "Nothing."
+    step = Step("rank", f"{RANK}\n\nWhat we've been told before:\n{told}",
+                takes=AllFound, gives=order_of(len(found)), toolbox=Toolbox([]), model=model)
+    order = SavedPipeline(job, step).run(AllFound(problems=found))
+    return [found[number - 1] for number in order.numbers], order.reason
+
+
+def review(folder, model, job, memory, today):
+    files, left_out = collect(folder)
+    found = inspect_all(files, model, job)
+    found, reason = rank(found, model, job, memory, today)
     return write_report(files, left_out, found, reason)
 
 
@@ -228,9 +235,9 @@ def write_report(files, left_out, found, reason):
     return "\n".join(lines)
 ```
 
-It's the longest listing in the guide, and most of it is ordinary Python: finding files and arranging text. The part that deals with the model is `review`, about thirty lines long. You've met everything it uses:
+It's the longest listing in the guide, and most of it is ordinary Python: finding files and arranging text. The model is used in just two places, `inspect_all` and `rank`. You've met everything they use:
 
-| In `review` | From |
+| What they use | From |
 | --- | --- |
 | The loop inside each step | Chapter 3 |
 | `notes_on`, `order_of` | Chapter 4 |
