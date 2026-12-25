@@ -1,0 +1,42 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "The complete reviewer",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "ch09-reviewer.html",
+    "legend": {
+      "entries": {
+        "backend": { "label": "The model" },
+        "security": { "label": "Check" },
+        "database": { "label": "Saved on disk" },
+        "external": { "label": "Input" },
+        "frontend": { "label": "Report" }
+      }
+    }
+  },
+  "layout": { "mode": "auto" },
+  "lanes": [
+    { "id": "c", "label": "Your code" },
+    { "id": "m", "label": "The model" }
+  ],
+  "mainPath": ["files", "inspect", "quotes", "rank", "all", "report"],
+  "nodes": [
+    { "id": "files", "lane": "c", "type": "external", "label": "Collect files", "sublabel": "one at a time" },
+    { "id": "inspect", "lane": "m", "type": "backend", "label": "Inspect a file", "sublabel": "can search" },
+    { "id": "quotes", "lane": "c", "type": "security", "label": "Real quotes?", "sublabel": "then saved" },
+    { "id": "rank", "lane": "m", "type": "backend", "label": "Put in order", "sublabel": "sees your cards" },
+    { "id": "all", "lane": "c", "type": "security", "label": "All included?", "sublabel": "each number once" },
+    { "id": "report", "lane": "c", "type": "frontend", "label": "Write the report", "sublabel": "with line numbers" }
+  ],
+  "edges": [
+    { "id": "files-inspect", "from": "files", "to": "inspect", "label": "text", "variant": "emphasis" },
+    { "id": "inspect-quotes", "from": "inspect", "to": "quotes", "label": "submit", "variant": "emphasis" },
+    { "id": "quotes-rank", "from": "quotes", "to": "rank", "label": "all files done", "variant": "emphasis" },
+    { "id": "rank-all", "from": "rank", "to": "all", "label": "submit", "variant": "emphasis" },
+    { "id": "all-report", "from": "all", "to": "report", "label": "yes", "variant": "emphasis" },
+    { "id": "quotes-inspect", "from": "quotes", "to": "inspect", "label": "not in file", "variant": "security", "role": "error" },
+    { "id": "all-rank", "from": "all", "to": "rank", "label": "fix", "variant": "security", "role": "error" }
+  ]
+}

@@ -66,7 +66,9 @@
 - [x] Diagrams: sources in `docs/diagrams/book-*.json`, exported to `docs/book/images/`
 - [x] Chapter 7: saving work and resuming a pipeline (inspired by book Ch 9)
 - [x] Chapter 8: memory across jobs, and shortening a long conversation (inspired by book Ch 10)
-- [ ] Next chapter: one complete agent, end to end (book Ch 11)
+- [x] Chapter 9: one complete agent, a code reviewer whose quotes are checked (inspired by book Ch 11)
+- [ ] Run `review_project.py` from Chapter 9 with the real model on a small folder (costs money)
+- [ ] Next chapter: a second agent that checks the first (book Ch 12)
 - Rebuild the page from `docs/book/` after editing a chapter:
   `pandoc 0*.md -f gfm -s --toc --toc-depth=1 --embed-resources --css style.css --metadata title="Build an AI agent from scratch" --metadata subtitle="A hands-on guide" --metadata lang=en -o book.html`
 
@@ -82,3 +84,7 @@
 ## Chapter 10 - Memory That Works
 
 - [ ] Not started in Task Operator: memory between chats (person-approved cards), shorten old tool results in the chat history
+
+## Chapter 11 - First Agent End to End
+
+- [ ] Not started in Task Operator: needs the Ch 8-10 pieces; the quote check and a spending limit are worth carrying over
