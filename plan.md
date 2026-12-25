@@ -65,7 +65,8 @@
 - [x] Chapters 1-6: why, shell and core, loop, contracts, tools, pipelines (inspired by book Ch 3-8)
 - [x] Diagrams: sources in `docs/diagrams/book-*.json`, exported to `docs/book/images/`
 - [x] Chapter 7: saving work and resuming a pipeline (inspired by book Ch 9)
-- [ ] Next chapter: memory across jobs (book Ch 10)
+- [x] Chapter 8: memory across jobs, and shortening a long conversation (inspired by book Ch 10)
+- [ ] Next chapter: one complete agent, end to end (book Ch 11)
 - Rebuild the page from `docs/book/` after editing a chapter:
   `pandoc 0*.md -f gfm -s --toc --toc-depth=1 --embed-resources --css style.css --metadata title="Build an AI agent from scratch" --metadata subtitle="A hands-on guide" --metadata lang=en -o book.html`
 
@@ -77,3 +78,7 @@
 
 - [ ] Not started in Task Operator: needs the Ch 8 pipeline first, then saved step results and resume
 - [ ] Save the chat `history` so a conversation can continue after `/exit`
+
+## Chapter 10 - Memory That Works
+
+- [ ] Not started in Task Operator: memory between chats (person-approved cards), shorten old tool results in the chat history

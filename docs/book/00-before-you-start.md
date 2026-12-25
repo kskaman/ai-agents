@@ -29,6 +29,7 @@ No picture is perfect. A real model isn't a person, and it doesn't want or inten
 | 5 | How do we let the model do things safely? | `tools.py`, then a real model |
 | 6 | What if the job is too big for one conversation? | `pipeline.py`, several agents in a row |
 | 7 | What if the program stops halfway? | `jobs.py`, a pipeline that carries on |
+| 8 | What should it remember next time? | `memory.py`, a box of cards |
 
 ## Set up
 
@@ -47,7 +48,7 @@ When a code block starts with a file name, such as `# agent.py`, save it under t
 1. **Plan before you edit.** A wrong plan costs a message to fix. Wrong code costs a review and a rewrite.
 2. **Check before you believe.** An agent saying "done" is a claim. A passing test is evidence.
 
-You'll spend much of the next seven chapters teaching a program the second habit.
+You'll spend much of the next eight chapters teaching a program the second habit.
 
 ## Where this comes from
 

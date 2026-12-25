@@ -1,0 +1,44 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "How a card gets into a job",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "ch08-memory.html",
+    "legend": {
+      "entries": {
+        "backend": { "label": "The model" },
+        "security": { "label": "Check or refusal" },
+        "database": { "label": "Saved on disk" },
+        "external": { "label": "A person" },
+        "messagebus": { "label": "Waiting" }
+      }
+    }
+  },
+  "layout": { "mode": "auto" },
+  "lanes": [
+    { "id": "b", "label": "Cards that count" },
+    { "id": "s", "label": "Suggestions" },
+    { "id": "x", "label": "Refused", "variant": "exception" }
+  ],
+  "mainPath": ["person", "box", "pick", "job"],
+  "nodes": [
+    { "id": "person", "lane": "b", "type": "external", "label": "You say so", "sublabel": "with the reason" },
+    { "id": "box", "lane": "b", "type": "database", "label": "Box of cards", "sublabel": "memory.json" },
+    { "id": "pick", "lane": "b", "type": "security", "label": "Pick cards", "sublabel": "subject, date, room" },
+    { "id": "job", "lane": "b", "type": "backend", "label": "Model at work", "sublabel": "reads the page" },
+    { "id": "waiting", "lane": "s", "type": "messagebus", "label": "Waiting list", "sublabel": "not shown to the model" },
+    { "id": "review", "lane": "s", "type": "external", "label": "You decide", "sublabel": "is it true?" },
+    { "id": "bin", "lane": "x", "type": "security", "label": "Thrown away", "sublabel": "never sent" }
+  ],
+  "edges": [
+    { "id": "person-box", "from": "person", "to": "box", "label": "tell", "variant": "emphasis" },
+    { "id": "box-pick", "from": "box", "to": "pick", "label": "new job", "variant": "emphasis" },
+    { "id": "pick-job", "from": "pick", "to": "job", "label": "a short page", "variant": "emphasis" },
+    { "id": "job-waiting", "from": "job", "to": "waiting", "label": "suggest", "variant": "default", "role": "branch" },
+    { "id": "waiting-review", "from": "waiting", "to": "review", "label": "read", "variant": "default" },
+    { "id": "review-box", "from": "review", "to": "box", "label": "approve", "variant": "default" },
+    { "id": "review-bin", "from": "review", "to": "bin", "label": "forget", "variant": "security", "role": "error" }
+  ]
+}
