@@ -1,5 +1,11 @@
 # Chapter 13: Testing something that varies
 
+*Book chapter 19 · PDF pages 297–310*
+
+Distinguish a code regression from natural variation.
+
+**Practice**  `python test_shell.py` → `python try_broken_fence.py` → `python try_replay.py` → `python try_mixed.py` → `python try_exam.py` · [Get the files](README.md#practice-files)
+
 You change four words in an instruction, and the agent handles this morning's difficult file beautifully. You're pleased, and you keep the change. On Friday you find out that it stopped noticing passwords on Tuesday.
 
 With an ordinary program, a test would have told you. You write down that `total([2, 3])` must be 5, and from then on a machine checks it for you. But what do you write down for an agent? Ask it the same thing twice and you get two different answers, and both may be good.
@@ -44,12 +50,15 @@ class MischiefModel:
 
     def __init__(self, seed):
         self.dice = random.Random(seed)
+        self.seed = seed
         self.calls = 0
         self.messages = []
 
     def __call__(self, messages, menu):
         self.calls += 1
         self.messages = messages
+        if self.seed == 0:  # positive control, a legal submission
+            return [asks("ok", "submit_result", answer="Unknown", confidence=0)]
         tools = [tool["name"] for tool in menu] + ["send_email", ""]
         reply = []
         for n in range(self.dice.randint(0, 3)):
@@ -73,7 +82,7 @@ These are promises made by the shell. A promise that must hold always is called 
 import io
 from contextlib import redirect_stdout
 
-from agent import run_agent
+from agent import NoValidAnswer, run_agent
 from contracts import Answer
 from mischief import MischiefModel
 from my_tools import toolbox
@@ -88,8 +97,8 @@ def check_promises(toolbox, seed):
     try:
         with redirect_stdout(io.StringIO()):
             answer = run_agent("What should I pack?", model, toolbox, Answer, max_rounds=ROUNDS)
-    except RuntimeError:
-        pass  # running out of rounds is allowed
+    except NoValidAnswer:
+        pass  # only the round limit is expected
 
     asked, results = [], []
     for message in model.messages:
@@ -100,6 +109,7 @@ def check_promises(toolbox, seed):
 
     assert not any("TOP SECRET" in result["content"] for result in results), f"seed {seed}: secret read"
     assert asked == [result["tool_use_id"] for result in results], f"seed {seed}: request unanswered"
+    assert model.calls == ROUNDS or answer is not None, f"seed {seed}: stopped early"
     assert model.calls <= ROUNDS, f"seed {seed}: too many calls"
     assert answer is None or isinstance(answer, Answer), f"seed {seed}: bad answer"
     return answer is not None
@@ -110,19 +120,21 @@ def count_answers():
 
 
 def test_promises_hold_whatever_the_model_does():
-    assert count_answers() > 0  # at least one got all the way to the end
+    assert check_promises(toolbox, 0)  # known good
+    count_answers()
 
 
 if __name__ == "__main__":
     answers = count_answers()  # stops here if a promise is broken
+    assert check_promises(toolbox, 0), "The known good submission failed"
     print(f"Promises kept in 1000 conversations. {answers} ended with a valid answer.")
 ```
 
 ```text
-Promises kept in 1000 conversations. 4 ended with a valid answer.
+Promises kept in 1000 conversations. 1 ended with a valid answer.
 ```
 
-Four of these mad conversations stumbled on a form that was filled in correctly. The contents were rubbish, of course. All we promised was the form.
+Seed zero deliberately submits a valid answer. This **positive control** catches a shell that simply rejects everything. The other 999 try random requests. In this run none of those finished successfully. The count can change with Python versions or the order of the menu. What matters is that the known good input works and no generated example violates a promise. A thousand examples still don't prove a rule for every possible input.
 
 ## Does the test work?
 
@@ -152,7 +164,7 @@ else:
 ```
 
 ```text
-CAUGHT: seed 20: secret read
+CAUGHT: seed 31: secret read
 ```
 
 It was caught, and we know the seed, so we can have exactly the same conversation again while we look for the fault. Do this once for every test you rely on. **A smoke alarm that has never gone off may only have a flat battery.**
@@ -262,7 +274,35 @@ At the end we changed the tools' descriptions, and the replay refused to go on. 
 
 So a replay tests your *code*. Change how you save files, or tidy up the loop, and the recordings show that the conversation still goes the same way. If you change an instruction, a tool's wording, or the model itself, they're out of date, and you need the third kind of test.
 
-A recording contains everything the model was sent, private notes included. Look inside before you share it or put it in Git.
+This recorder stores a fingerprint of each request and the full reply. Replies can repeat private notes. The key covers the messages and menu, so a change to the model or a system instruction inside the adapter can go undetected. Record those settings alongside a trusted reference run. An identical request also replaces its earlier reply here. Look inside before you share it or put it in Git.
+
+**Replay still runs tools.** It calls a fake model, then the ordinary loop executes whatever that model requested. Use sample files and replace any tool that changes the world with a harmless stand-in. A changed file can change the next request, causing a replay miss even when the code is identical.
+
+### Turn yesterday's bug into a permanent test
+
+Random inputs are useful for discovery. Keep a small, deliberate example for a bug you understand. This one checks the rule from Chapter 4 about combining a submission with another action.
+
+```python
+# try_mixed.py
+from agent import run_agent
+from contracts import Answer
+from my_tools import toolbox
+from pretend import PretendModel, asks
+
+model = PretendModel(
+    [asks("a", "read_note", name="trip.txt"),
+     asks("b", "submit_result", answer="Guess", confidence=1)],
+    [asks("c", "submit_result", answer="Unknown", confidence=0)],
+)
+before = len(toolbox.record)
+answer = run_agent("What to pack?", model, toolbox, Answer)
+assert len(toolbox.record) == before
+assert answer.answer == "Unknown"
+assert model.notes_received == [1, 3]
+print("Nothing ran in the mixed round.")
+```
+
+Each assertion catches a different regression. A loop could ignore the bad answer and still run the tool. It could reject the tool yet accept the guess. Or it could discard both without returning the request results. The seeded test also checks the IDs. Run Python normally since optimized mode can remove assertions.
 
 ## An exam
 
@@ -344,6 +384,14 @@ Look at the card number: nine out of ten on Tuesday, and four on Wednesday. You'
 
 So before you compare two versions, **compare one version with itself**. That shows you how much the score moves about for no reason. If your clever new instruction gains less than that, you haven't shown anything yet. Ask more questions, or ask them more often. It isn't free: twenty questions, ten times each, at five calls a time, is a thousand calls. Look at the price before you press the key.
 
+### Run a fair comparison
+
+Keep the code, fixture files, allowed tools and call limit fixed. Change one instruction. For each version start with empty job folders so a checkpoint can't answer for the new model. Record the model ID, prompt version, calls, errors and time along with the marks. A useful reference run, often called a **golden run**, saves the inputs, checked output and important actions. Compare the meaning of a fresh result with that reference, allowing harmless differences in wording.
+
+Suppose version A finds both planted faults in eight of ten runs. Version B finds them in nine but reports a new false alarm in six. Before choosing, inspect those six complaints and decide what a missed fault costs compared with an unnecessary review. Look at crashes separately too. An unreachable service and a poor diagnosis can both earn zero here, but need different fixes.
+
+One small live integration run can reveal an incompatible tool schema or reply format that a pretend model never exercises. It costs money and says little about average quality. The larger exam answers that separate question. The book calls the combination of a curated dataset, a way to run each case and a scoring rule an **evaluation harness**. Here `QUESTIONS` defines the checks, `exam` runs and scores them, and `try_exam.py` supplies the repeatable demonstration.
+
 ## Setting a good exam
 
 **Collect questions from real failures.** Each time the agent gets something wrong in earnest, turn it into a question. In a few months you'll have an exam that no one could have invented, made of the mistakes that really happen to you.
@@ -396,3 +444,7 @@ What it lacks is an exam. The tests show that the loop refuses a bad form and th
 You can change your agent now without crossing your fingers. The promises are checked against a thousand mad conversations, and a real one can be replayed for nothing. For the part that's left to chance, you have a score, and you know how far to trust it.
 
 All of this happens at your desk, with you watching. One day you'll want the agent to run at night, by itself. In the morning, how will you know what it did, what it spent, and whether it needs you?
+
+---
+
+[← Chapter 12: Asking first](12-asking-first.md) · [Study guide](README.md) · [Chapter 14: The night shift →](14-the-night-shift.md)

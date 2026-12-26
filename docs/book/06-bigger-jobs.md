@@ -1,5 +1,11 @@
 # Chapter 6: Jobs too big for one conversation
 
+*Book chapter 8 · PDF pages 117–132*
+
+Find the information lost between steps.
+
+**Practice**  `python review.py` → `python try_wiring.py` → `python try_handoff.py` → `python try_order.py` → `python try_plan.py` · [Get the files](README.md#practice-files)
+
 Ask your agent to read one note and it does well. Ask it to read forty files, compare them and recommend what to fix first, and something odd happens. It starts well. By the tenth file its remarks are getting vague. The final advice could apply to any project on Earth.
 
 The tools work and the answer fits its contract. So what went wrong?
@@ -43,6 +49,8 @@ class Step:
     model: object
 
     def run(self, data):
+        if not isinstance(data, self.takes):
+            raise TypeError(f"{self.name} needs {self.takes.__name__}")
         print(f"[{self.name}] receives {len(data.model_dump_json())} characters")
         question = f"{self.instructions}\n\nYour input:\n{data.model_dump_json()}"
         return run_agent(question, self.model, self.toolbox, self.gives)
@@ -64,7 +72,7 @@ class Pipeline:
         return data
 ```
 
-`Pipeline.run` is three lines long. Each step's answer becomes the next step's input. Because `run_agent` returns only answers that fit the contract, a bad result can't travel down the line.
+`Pipeline.run` is three lines long. Each step's answer becomes the next step's input. Because `run_agent` returns only answers that fit the contract, a result with the wrong shape stops at that step. The extra check at the start of `Step.run` also covers the input you supply yourself. A well-shaped mistake can still pass.
 
 ## Build one
 
@@ -219,6 +227,38 @@ discover gives FileList, but recommend takes Findings.
 
 The error appeared while we were building the pipeline, before a single call to a model.
 
+### Follow the information that disappeared
+
+Run `python review.py` once. Draw three arrows on paper and label each with what the next person can actually know.
+
+| After | What survives | What disappears |
+| --- | --- | --- |
+| Discovery | Two file names | The user's goal |
+| Analysis | A priority and a problem in login.py | The list of files checked and their contents |
+| Recommendation | A file to fix and a reason | The original observation |
+
+Try changing the goal to “Make checkout faster.” The scripted result stays the same. Even a live analyst couldn't see the new goal through this wiring. If priorities depend on it, carry the original goal alongside the file list and findings. Have the shell copy it so the model can't accidentally rewrite it.
+
+Here's a second check to try in a new process. Reusing a scripted step after it has consumed its replies can give an unrelated `IndexError`.
+
+```python
+# try_handoff.py
+from review import discover, analyse, recommend
+from review_contracts import Request
+
+listed = discover.run(Request(goal="Make the shop safer"))
+report = analyse.run(listed)
+advice = recommend.run(report)
+reported = {item.file for item in report.findings}
+if not reported <= set(listed.files):
+    raise ValueError("Finding outside the file list")
+if advice.fix_first not in reported:
+    raise ValueError("Recommendation has no matching finding")
+print("Supported choice:", advice.fix_first)
+```
+
+Expect `Supported choice: login.py`. Change only the recommendation in `review.py` to `cart.py`. It is a real file, so a check against the directory would pass. Our second check rejects it because no finding supports that choice. Restore the original. For an empty report, design an explicit “nothing to fix” outcome before asking for a file name.
+
 ## Where to cut
 
 Deciding where one step ends and the next begins takes judgement. Look for a place where:
@@ -288,6 +328,8 @@ class Plan(BaseModel):
     def needs_come_first(self):
         done = set()
         for step in self.steps:
+            if step.number in done:
+                raise ValueError(f"duplicate step {step.number}")
             missing = set(step.needs) - done
             if missing:
                 raise ValueError(f"step {step.number} needs {sorted(missing)}, not done by then")
@@ -312,6 +354,8 @@ input: Value error, step 1 needs [2], not done by then
 ```
 
 This plan wanted to change the code before finding the cause, and the contract refused it. A plan that passes can be shown to a person, who may say, "Skip step 3." At that point no step has run, and changing your mind is cheap.
+
+Remove the dependency from step 1. The same unwise order now passes. The validator checks declared dependencies and unique IDs. It can't discover a missing business rule. If a test must fail before an edit is allowed, enforce that in the executor. Similarly, `order.done` above simulates success. In a real graph mark a step done only when its output is available and valid.
 
 One call decides what to do, and the shell then carries it out step by step. This is called a **planner and executor**.
 
@@ -361,3 +405,7 @@ What's missing is the `Pipeline` that checks the joints between steps, and a way
 Take a look at your folder. You have a loop, a set of contracts, a toolbox with a fence, and a pipeline. There's no framework in it, and you know why each line is there.
 
 It still forgets everything when the program stops. If a pipeline fails at step 3, you start again from step 1. In Chapter 7 we'll save the work along the way.
+
+---
+
+[← Chapter 5: Tools, and how to hand them over safely](05-tools.md) · [Study guide](README.md) · [Chapter 7: Picking up where you left off →](07-picking-up-where-you-left-off.md)

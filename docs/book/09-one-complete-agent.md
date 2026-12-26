@@ -1,5 +1,11 @@
 # Chapter 9: One complete agent
 
+*Book chapter 11 · PDF pages 165–178*
+
+Build a reviewer that can point to its evidence.
+
+**Practice**  `python bakery_1.py` → `python bakery_2.py` → `python bakery_3.py` · [Get the files](README.md#practice-files)
+
 In Chapter 1 we asked for a list of a project's security problems and got a neat report about files nobody had opened. Let's go back and do that job properly.
 
 We have all the parts. In this chapter we'll join them into one program. You give it a folder of Python code, and it gives you a report you can check line by line. When it works on a small project, you can point it at one of your own.
@@ -17,7 +23,7 @@ It's tempting to start typing. Take a sheet of paper first and list the work. Be
 | Decide what matters most | No | The model |
 | Write the report | Yes | Our code |
 
-The model has two jobs. In Chapter 6 we also let it list the files, which was good practice for a pipeline and a waste of a call. A loop over a folder never forgets a file.
+The model has two jobs. In Chapter 6 we also let it list the files, which was good practice for a pipeline and a waste of a call. Our loop visits the paths it can discover under its inclusion rules. Check the scope and exclusions before trusting the coverage.
 
 Should the model plan the work as well? We know the stages before we start, and they're the same for every project, so there's nothing to plan. A planner would add a call, and one more thing that could go wrong.
 
@@ -44,7 +50,7 @@ class File(BaseModel):
 
 
 class Problem(BaseModel):
-    quote: str = Field(min_length=3, max_length=200, description="One line, copied exactly from the file")
+    quote: str = Field(min_length=3, max_length=200, description="One complete line, without surrounding whitespace")
     problem: str = Field(min_length=1, max_length=200, description="What's wrong and what it could cause")
     priority: Literal["low", "medium", "high"]
 
@@ -70,7 +76,7 @@ def notes_on(text):
         @model_validator(mode="after")
         def quotes_are_real(self):
             for problem in self.problems:
-                if problem.quote not in text:
+                if problem.quote not in {line.strip() for line in text.splitlines()}:
                     raise ValueError(f"{problem.quote!r} isn't in the file. Copy a line exactly, or drop it")
             return self
 
@@ -156,6 +162,8 @@ class SearchFor(BaseModel):
 def collect(folder):
     """The files to review, and the ones we had to leave out."""
     root = Path(folder).resolve()
+    if not root.is_dir():
+        raise ValueError("Choose an existing project directory")
     files, left_out = [], []
     for path in sorted(root.rglob("*.py")):
         parts = path.relative_to(root).parts
@@ -187,7 +195,7 @@ def search_tool(files):
         more = f"\n({len(hits) - 20} more not shown)" if len(hits) > 20 else ""
         return "\n".join(hits[:20]) + more
 
-    return Tool("search", "Find every line in the project that contains a piece of text. "
+    return Tool("search", "Show up to 20 matching lines in the collected files. "
                 "Use it to see where a function is used or a value is checked.", SearchFor, search)
 
 
@@ -197,7 +205,8 @@ def inspect(file, files, model, job):
                 gives=notes_on(file.text), toolbox=Toolbox([search_tool(files)]), model=model)
     found = []
     for problem in SavedPipeline(job, step).run(file).problems:
-        line = file.text[: file.text.index(problem.quote)].count("\n") + 1
+        line = next(n for n, row in enumerate(file.text.splitlines(), 1)
+                    if row.strip() == problem.quote)
         found.append(Found(number=0, file=file.name, line=line, **problem.model_dump()))
     return found
 
@@ -223,6 +232,10 @@ def rank(found, model, job, memory, today):
 
 def review(folder, model, job, memory, today):
     files, left_out = collect(folder)
+    return review_snapshot(files, left_out, model, job, memory, today)
+
+
+def review_snapshot(files, left_out, model, job, memory, today):
     found = inspect_all(files, model, job)
     found, reason = rank(found, model, job, memory, today)
     return write_report(files, left_out, found, reason)
@@ -387,9 +400,9 @@ First because: Card numbers leak on every sale.
 Calls used: 3
 ```
 
-The first two files weren't read again. In `orders.py`, a discount larger than the total would give a negative price. The search shows that `main.py` already limits the discount, on line 5, so there's nothing to report. That's the reason for having a tool here at all: the answer wasn't in the file being read, and we couldn't have guessed in advance what would need looking up.
+The collector read the local files again, but the first two inspections used their saved answers. In `orders.py`, a discount larger than the total would give a negative price. The search shows that `main.py` already limits the discount, on line 5, so there's nothing to report. That's the reason for having a tool here at all: the answer wasn't in the file being read, and we couldn't have guessed in advance what would need looking up.
 
-The rank step had the card in front of it, and put the login page second.
+The rank step received the card and the scripted reply put the login page second. That coincidence doesn't prove the model followed the card. In Chapter 8 we changed the input and observed whether the decision changed.
 
 Now fix the login page and run it a third time:
 
@@ -424,15 +437,33 @@ First because: It's the only one left.
 Calls used: 2
 ```
 
-Two calls. One file changed, so one file was read again. The list of problems changed too, so they were ranked again. You could run this every evening on a large project, and pay for little more than what changed that day.
+Two calls. One file changed, so only that file went back to the model. The list of problems changed too, so they were ranked again. You could run this every evening on a large project, and pay for little more than what changed that day.
 
 We wrote all these replies ourselves, of course. The three runs show that the checks, the limit and the saved work do their jobs. How good the reviewing is depends on the model, and we'll come to that.
 
 There's one gap. If someone removed the limit in `main.py`, the saved notes on `orders.py` would still say all was well, because `orders.py` itself hadn't changed. The model learned something from another file, and our fingerprint doesn't know that. Before a release, use a new job folder and read everything afresh.
 
+### Reconstruct the run without calling a model
+
+Start with a fresh practice folder. Use the **same** folder for `bakery_1.py`, `bakery_2.py` and `bakery_3.py`, in order. The next script's replies are written for the checkpoints left by the previous one.
+
+| Run | Model calls | What to check on disk |
+| --- | --- | --- |
+| 1 | Two for login, one for main, one search for orders | Two finished inspections. No completed orders review |
+| 2 | Search again, submit orders, rank | Three inspections and a ranking |
+| 3 | Inspect login, rank again | Updated login page and a ranking of one problem |
+
+Why pay for the same search twice? We save a whole **step**, while the search was one **round** inside a step. A per-call checkpoint would also have to preserve the conversation and match outstanding tool requests. Saving less makes recovery simpler here. The meter resets on each launch and counts attempted model calls. A long input can make two calls cost very different amounts.
+
+### Trace one complaint
+
+The model returns the print statement from `main.py`. The contract compares it with each complete line after stripping surrounding whitespace. A fragment like `card` would be too easy to find by accident. The shell supplies the file name and the first matching line number, then assigns a stable number for this list. Ranking returns numbers, so it can change display order without rewriting evidence. Identical lines still need extra context.
+
+This is a fixed version of the book's Task Operator. For an open-ended job you might first ask for a plan, then route each allowed step type to a particular toolbox and contract. Here we already know the route. If an inspection fails, the basic reviewer stops. Chapter 14 will show how to carry on while explicitly reporting gaps.
+
 ## Your own project
 
-Here's the version for real work:
+This optional version sends source text and relevant memory to a paid service. Start with a disposable example you have permission to share. Check the listed files and `cards.json` for private material before agreeing. The script reviews the same in-memory files you previewed. Keep separate job folders for unrelated projects with the same directory name. The sample overwrites `report.txt`.
 
 ```python
 # review_project.py
@@ -444,18 +475,21 @@ from jobs import JobFolder
 from memory import Memory
 from meter import Meter, OutOfBudget
 from real_model import claude
-from reviewer import collect, review
+from reviewer import collect, review_snapshot
 
 folder = Path(sys.argv[1]).resolve()
 files, left_out = collect(folder)
 size = sum(len(file.text) for file in files)
 print(f"{len(files)} files, {size:,} characters. {len(left_out)} left out.")
+for file in files:
+    print(file.name)
 if input("Send them to the model? (yes/no) ") != "yes":
     sys.exit("Nothing was sent.")
 
 model = Meter(claude, limit=50)
 try:
-    report = review(folder, model, JobFolder(f"jobs/{folder.name}"), Memory("cards.json"), date.today())
+    report = review_snapshot(files, left_out, model, JobFolder(f"jobs/{folder.name}"),
+                             Memory("cards.json"), date.today())
     Path("report.txt").write_text(report, encoding="utf-8")
     print(report)
 except OutOfBudget as error:
@@ -479,7 +513,7 @@ A report that looks good proves nothing. We've known that since Chapter 1. What 
 
 - Every quoted line is really in the file.
 - Every problem found is in the report.
-- Every Python file is either read or listed as not read, apart from empty ones and the folders we chose to ignore.
+- The report lists skipped files the collector noticed. Hidden and ignored paths, empty files and directories the scan couldn't enter may be absent. An empty folder gives no evidence of a successful review.
 
 Here's what we can't say. A quote can be real and the complaint about it nonsense. And the checks say nothing at all about what the model *missed*. An empty report may mean good code or a careless reader.
 
@@ -501,15 +535,19 @@ The idea in this chapter that would be easiest to carry over is the quote. `reac
 <summary>What you should find</summary>
 
 1. The model may believe it and report nothing for that file. If a search happens to turn up the comment, it might affect another file's notes too. That's about all. The only tool searches text, so the model can't change a file or send anything anywhere. Our instruction not to obey the file helps, though it's no guarantee. Notice that the damage is limited by what we left out of the toolbox.
-2. The first. `index` finds the earliest match. For most reports that's a small nuisance. If it matters to you, ask for the line number as well, and have the contract check that the quote really is on that line.
+2. The first. `next` returns the first line whose stripped text matches. For most reports that's a small nuisance. If it matters to you, ask for the line number as well, and have the contract check that the quote really is on that line.
 3. Your numbers will be your own. A narrower instruction often finds more of what it names and less of everything else. If yours does, try two passes over each file, and compare the cost.
 
 </details>
 
 ## Where you've got to
 
-Look back at the bare agent in Chapter 1: one note saying "You are an autonomous agent", pushed through the slot in hope. The model you'd use today may be the very same one. What has changed is everything on your side of the door. It sees one file at a time. It must show you the line. It can stop and carry on, it remembers what you told it, and it can't spend more than you allow.
+Look back at the bare agent in Chapter 1: one note saying "You are an autonomous agent", pushed through the slot in hope. The model you'd use today may be the very same one. What has changed is everything on your side of the door. It sees one file at a time. It must show you the line. It can stop and carry on, it remembers what you told it, and you can limit the number of model calls. Chapter 14 estimates the money separately.
 
 That's an AI agent, and you built it from an empty folder.
 
 One reader has been doing all the inspecting, though, and nobody has checked their judgement. When you write something important, you ask somebody else to read it. Could a second model, with different instructions, catch what the first one missed? And how would you know it was worth paying for?
+
+---
+
+[← Chapter 8: What to remember](08-what-to-remember.md) · [Study guide](README.md) · [Chapter 10: A second reader →](10-a-second-reader.md)

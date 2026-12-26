@@ -1,6 +1,12 @@
 # Chapter 12: Asking first
 
-Until now, the worst our agent could do was be wrong. It read files and wrote a report, and a person decided what to do about it.
+*Book chapter 15 · PDF pages 229–244*
+
+Tie a decision to a specific proposed edit.
+
+**Practice**  `python bakery_5.py` → `python bakery_6.py` → `python try_stale.py` · [Get the files](README.md#practice-files)
+
+Until now our reviewer hasn't edited the project. It could still give bad advice or disclose private text. It read files and wrote a report, and a person decided what to do about it.
 
 Now we'll let it mend what it finds. A wrong sentence in a report costs you a minute. A wrong change to a program that takes card payments could cost a great deal more. So before we hand over the tool, we need to settle one question: when must the program stop and ask?
 
@@ -51,6 +57,7 @@ The form for an edit has four boxes: which file, the old text, the new text, and
 ```python
 # changes.py
 import difflib
+from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic import BaseModel, Field, model_validator
@@ -75,8 +82,8 @@ def before_and_after(folder, edit):
     before = path.read_bytes().decode("utf-8")
     ending = "\r\n" if "\r\n" in before else "\n"
     old, new = (text.replace("\r\n", "\n").replace("\n", ending) for text in (edit.old, edit.new))
-    if before.count(old) != 1:
-        raise ToolError(f"the old text appears {before.count(old)} times in {edit.file}. It must appear once")
+    if old not in before or before.find(old) != before.rfind(old):
+        raise ToolError(f"the old text must appear exactly once in {edit.file}")
     after = before.replace(old, new)
     if after == before:
         raise ToolError("this edit changes nothing")
@@ -87,13 +94,15 @@ def before_and_after(folder, edit):
     return before, after
 
 
-def edit_for(folder):
+def edit_for(folder, target):
     """A contract for an edit that fits the files as they are now."""
 
     class CheckedEdit(Edit):
         @model_validator(mode="after")
         def fits(self):
             try:
+                if self.file != target:
+                    raise ToolError("Only propose a change to the file under review")
                 before_and_after(folder, self)
             except ToolError as error:
                 raise ValueError(str(error)) from None
@@ -102,26 +111,38 @@ def edit_for(folder):
     return CheckedEdit
 
 
+@dataclass(frozen=True)
+class Preview:
+    file: str
+    before: str
+    after: str
+
+    def __str__(self):
+        lines = list(difflib.unified_diff(
+            self.before.splitlines(), self.after.splitlines(), self.file, self.file, lineterm=""))
+        if self.before.endswith("\n") != self.after.endswith("\n"):
+            lines.append(f"Final newline after edit: {self.after.endswith(chr(10))}")
+        return "\n".join(lines)
+
+
 def show(folder, edit):
-    """Exactly what would change, line by line."""
     before, after = before_and_after(folder, edit)
-    return "\n".join(difflib.unified_diff(
-        before.splitlines(), after.splitlines(), edit.file, edit.file, lineterm=""))
+    return Preview(edit.file, before, after)
 
 
 def make_change(folder, edit, approved, copies):
     """Make the change a person approved, and no other. Keeps a copy of the old file."""
     if show(folder, edit) != approved:
         raise ToolError("the change is no longer the one that was approved")
-    before, after = before_and_after(folder, edit)
-    copy = Path(copies) / edit.file
+    before, after = approved.before, approved.after
+    copy = safe_path(copies, edit.file)
     copy.parent.mkdir(parents=True, exist_ok=True)
     copy.write_bytes(before.encode("utf-8"))
     safe_path(folder, edit.file).write_bytes(after.encode("utf-8"))
 
 
 def undo(folder, file, copies):
-    safe_path(folder, file).write_bytes((Path(copies) / file).read_bytes())
+    safe_path(folder, file).write_bytes(safe_path(copies, file).read_bytes())
 ```
 
 **Which file does it mean?** `main.py` can also be written `x/../main.py`, or as a full path from the top of the disk. Both lead inside the folder, so the fence from Chapter 5 lets them through. But we're about to use the name a second time, to decide where the copy goes. With a full path, the "copy" would land on top of the original, and we'd have nothing to go back to. So we accept only the plain name.
@@ -130,13 +151,29 @@ def undo(folder, file, copies):
 
 **Would it break the file?** `compile` reads the new version as Python, without running it. There's no sense in asking a person to approve something that isn't even a program.
 
-**What am I agreeing to?** `show` uses Python's `difflib` to list the lines that go and the lines that come. We make this list from the two texts. The model has no hand in it.
+**What am I agreeing to?** `show` builds a preview. Printing it uses Python's `difflib` to list the lines that go and the lines that come. We make this list from the two texts. The model has no hand in it.
 
 **Is it still the same change?** You might answer after lunch, and someone may have edited the file in the meantime. `make_change` works out the difference again, and if it isn't what you saw, your "yes" no longer counts.
 
 **Can I go back?** The old file is copied before the new one is written. If your project uses Git, commit before you start as well. Git remembers every version, while our `undo` remembers only the last one, and puts back the whole file, over anything you've changed since.
 
 (Files made on Windows may end each line with two characters instead of one. That's what `ending` is about. Without it, the agent might quietly alter every line in a file while claiming to change one.)
+
+### What happens if you go to lunch?
+
+The preview holds the file name and **both complete texts**. Printing it shows a compact diff. Comparing previews checks the full texts, including lines too far away to show in that diff. `frozen=True` prevents accidental edits to the preview object. Only the file named in the complaint can be proposed.
+
+| State | Event | Next action |
+| --- | --- | --- |
+| Proposed | Invalid or ambiguous edit | Explain the error and ask for a revision |
+| Waiting for review | No reply or timeout | Keep the proposal pending or expire it |
+| Waiting for review | Person changes the proposal | Validate again and show a fresh preview |
+| Approved | Source changed since preview | Stop and get a fresh decision |
+| Applied | Tests fail | Inspect the failure and restore the copy if still safe |
+
+This is a **state machine**. Each row tells you which transitions are allowed. In a team tool, save the proposal version, reviewer, time and decision. A pending proposal may survive a restart. This script asks again whenever you rerun it.
+
+Use a disposable folder with one writer. Another process could still write between the final check and the save. The backup keeps only the last version, and `undo` can overwrite later work. A shared editor needs coordinated writes and a check before restoring too.
 
 ## Join it to the reviewer
 
@@ -167,7 +204,7 @@ def repair(folder, problem, model, job, ask=ask_person, copies="copies"):
     file = next(file for file in files if file.name == problem.file)
     complaint = Complaint(file=file, line=problem.line, quote=problem.quote, problem=problem.problem)
     step = Step(f"repair {file.name.replace('/', '__')} {problem.line}", FIX, takes=Complaint,
-                gives=edit_for(folder), toolbox=Toolbox([search_tool(files)]), model=model)
+                gives=edit_for(folder, file.name), toolbox=Toolbox([search_tool(files)]), model=model)
     edit = SavedPipeline(job, step).run(complaint)
     change = show(folder, edit)
     if not ask(edit, change):
@@ -229,7 +266,7 @@ print("After undo:", 'print("Charging card", card)' in (SHOP / "main.py").read_t
 ```text
 [repair main.py 6] receives 303 characters
   round 1: submit_result {'file': 'main.py', 'old': 'card', 'new': 'card[-4:]', 'why': 'Show only the last four digits.'}
-           Error: input: Value error, the old text appears 3 times in main.py. It must appear once. Fix this and submit again.
+           Error: input: Value error, the old text must appear exactly once in main.py. Fix this and submit again.
   round 2: submit_result {'file': 'main.py', 'old': 'print("Charging card", card)', 'new': 'print("Charging card ending", card[-4:])', 'why': 'Show only the last four digits.'}
            Accepted.
 --- main.py
@@ -290,6 +327,36 @@ Refused. Nothing was changed.
 
 The model needn't be lying. It may simply not have understood the line. Either way, the explanation tells you what the model believes, and the list of changed lines tells you what will happen. **When you approve something, approve what will happen.** Always make the program show you that, and make sure it was put together by your code.
 
+### Reproduce a stale approval
+
+Run `python try_stale.py` to simulate a teammate editing a different line while you read the preview. The temporary folder disappears at the end of the exercise.
+
+```python
+# try_stale.py
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from changes import Edit, make_change, show
+from tools import ToolError
+
+with TemporaryDirectory() as folder:
+    path = Path(folder) / "price.py"
+    source = "PRICE = 2\n" + "# filler\n" * 8 + "CURRENCY = 'GBP'\n"
+    path.write_text(source, encoding="utf-8")
+    edit = Edit(file="price.py", old="PRICE = 2", new="PRICE = 3", why="New menu")
+    approved = show(folder, edit)
+    path.write_text(source.replace("GBP", "EUR"), encoding="utf-8")
+    assert str(approved) == str(show(folder, edit))  # identical visible patch
+    try:
+        make_change(folder, edit, approved, Path(folder) / "copies")
+    except ToolError as error:
+        print("Stopped:", error)
+    else:
+        raise AssertionError("Stale approval accepted")
+    assert path.read_text(encoding="utf-8") == source.replace("GBP", "EUR")
+```
+
+The price change looks identical in the short diff. The currency has changed beyond the displayed lines, so the meaning of the proposed price is different. The program should stop with “the change is no longer the one that was approved”. Both the original price and the newer currency remain on disk.
+
 ## Asking too often
 
 After a week of this you'll have approved a hundred changes. Will you read the hundred-and-first?
@@ -302,6 +369,10 @@ People stop reading when the answer is always yes. A question that nobody reads 
 - **Notice your own answers.** If you've said yes fifty times running to one kind of change, perhaps it needs a different rule. If you can't remember what you agreed to, slow down.
 
 A "yes" also covers one thing only. Agreeing to this edit doesn't mean agreeing to the next one, however similar.
+
+### Decide when to loosen a rule
+
+Log the number of edits offered, rejected, corrected and later undone, grouped by action. If formatting in a disposable copy is consistently accepted and passes tests, you might let it run automatically there. Keep review for changes to checkout logic. A failed test or unexpected undo is a reason to bring review back for that category. Track the reasons too. Ten approvals of harmless wording teach you little about a price calculation.
 
 ## Things you can't take back
 
@@ -336,7 +407,7 @@ For an example with all three answers, look at `.claude/settings.json`. It says 
 <details>
 <summary>What you should find</summary>
 
-1. If the edit touches the line in question or those just around it, you get "the change is no longer the one that was approved", or a message that the old text isn't there any more. Your program stops with a `ToolError`, and the person's edit is safe. A change far from those lines may not affect what `show` prints. In that case both changes are kept.
+1. If the edit touches the line in question or those just around it, you get "the change is no longer the one that was approved", or a message that the old text isn't there any more. Your program stops with a `ToolError`, and the person's edit is safe. Even a change far outside the displayed diff invalidates the preview because we compare both full texts.
 2. In `before_and_after`, with the other tests of whether an edit fits. The model then hears about it at once and can propose something smaller, and the rule is checked again when the change is made.
 3. Give the model only the first. The second program has no model in it at all, so nothing the model writes can cause a message to be sent. It can only cause one to be *offered*. Move each message to a `sent` folder, and think about whether to move it before or after sending.
 
@@ -347,3 +418,7 @@ For an example with all three answers, look at `.claude/settings.json`. It says 
 Your agent can now change the world outside the room, one approved step at a time. It proposes, code checks, you decide, and there's a copy if you were wrong.
 
 Notice how the parts have piled up. If you change one instruction today, how will you know you haven't spoiled something that worked yesterday? An ordinary program has tests that give the same answer every time. The most important part of this one doesn't. How do you test a thing like that?
+
+---
+
+[← Chapter 11: Many hands](11-many-hands.md) · [Study guide](README.md) · [Chapter 13: Testing something that varies →](13-testing-something-that-varies.md)

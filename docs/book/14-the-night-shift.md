@@ -1,5 +1,11 @@
 # Chapter 14: The night shift
 
+*Book chapters 16, 17, 18, 21 · PDF pages 249–264, 265–278, 279–296, 331–346*
+
+Diagnose a missed run and account for its cost.
+
+**Practice**  `python try_patient.py` → `python bakery_week.py` → `python read_log.py` · [Get the files](README.md#practice-files)
+
 A small hotel hires a night porter. On the first morning the owner comes down and finds the desk empty and no message. Did the night go well? Did the porter leave at ten past two, when the boiler burst? Did the porter come at all?
 
 An empty desk looks the same in all three cases.
@@ -134,7 +140,13 @@ class Ledger:
 
 Compare it with `JobFolder.load`, which treats a damaged file as if it weren't there. That was right for saved work, because the worst that could happen was doing a step again. Here it would be wrong. If the account book can't be read, "nothing spent so far" is a dangerous guess, so we let the error stop the program.
 
-Like most allowances, this one can be overdrawn a little. We check before a call, and we only learn the price afterwards, so the last call may go slightly past the limit. If several workers share the book, as in Chapter 11, several calls may. And it only knows about calls that got a reply. If the service lets you set a spending limit on your account, set that too. It still works when your program has a mistake in it.
+This is a warning threshold. We check before a call, and we only learn the price afterwards, so one expensive call can overshoot it by a lot. If several workers share the book, as in Chapter 11, several calls may. And it only knows about calls that got a reply. If the service lets you set a spending limit on your account, set that too. It still works when your program has a mistake in it.
+
+### Check the bill yourself
+
+For the invented prices below, 2,000 input tokens at $1 per million cost $0.002. A reply of 300 tokens at $5 per million costs $0.0015. Add them and multiply by four successful replies to get Monday's $0.0140. Now double the input. Each reply costs $0.0055, so a $0.01 allowance is already exceeded after two replies.
+
+There are three different counters. In `Meter(Patient(on_account, ...), limit=20)`, a single turn can attempt the network four times. Monday has four turns, six attempts and four recorded replies. Putting the meter **inside** `Patient` would cap attempts instead. If many machines retry together, add a small random delay, called jitter, to spread the load. Keep a separate deadline for the whole job.
 
 ## One bad file
 
@@ -144,6 +156,7 @@ So at night we go around it, and say so:
 
 ```python
 # night_review.py
+from agent import NoValidAnswer
 from reviewer import collect, inspect, numbered, rank, write_report
 
 
@@ -155,17 +168,18 @@ def night_review(folder, model, job, memory, today):
         try:
             found += inspect(file, files, model, job)
             read.append(file)
-        except RuntimeError as error:  # the model didn't manage it
+        except NoValidAnswer as error:  # the file exhausted its rounds
             troubles.append(f"{file.name} ({error})")
     found, reason = rank(numbered(found), model, job, memory, today)
-    return write_report(read, left_out + troubles, found, reason), troubles
+    gaps = left_out + troubles
+    return write_report(read, gaps, found, reason), gaps
 ```
 
-The word `RuntimeError` is chosen with care. That's what our loop raises when it runs out of rounds, and it concerns one file. If the network is gone or the money is spent, the next file will fare no better, so those errors aren't caught here. They end the shift.
+We catch only `NoValidAnswer` from Chapter 5. A general `RuntimeError` could hide a bug. A file skipped for length or decoding also needs to appear in the morning warning. That's what our loop raises when it runs out of rounds, and it concerns one file. If the network is gone or the money is spent, the next file will fare no better, so those errors aren't caught here. They end the shift.
 
 ## The note on the desk
 
-Now the shift itself. Whatever happens, there must be a note:
+Now the shift itself. Write the first note as early as possible. If the process never starts or the disk fails, a separate check must notice that there's no fresh note.
 
 ```python
 # night.py
@@ -221,7 +235,11 @@ def morning(folder, now, longest_gap=timedelta(hours=26)):
     try:
         note = json.loads((Path(folder) / "note.json").read_text(encoding="utf-8"))
         started = datetime.fromisoformat(note["started"])
-    except (OSError, ValueError, KeyError):
+        if note["status"] not in ("running", "paused", "needs you", "done"):
+            raise ValueError("Unknown status")
+        if not isinstance(note["message"], str) or started > now:
+            raise ValueError("Bad message or future date")
+    except (OSError, ValueError, KeyError, TypeError):
         return "NEEDS YOU: there's no note that I can read."
     when = started.strftime("%a %H:%M")
     if now - started > longest_gap:
@@ -340,6 +358,21 @@ On Tuesday nothing had changed, so nothing was paid for. On Wednesday someone ed
 
 And on Friday nothing ran at all. That's the morning that matters most, because no program was there to complain. The one that spoke up was `morning`, and all it did was look at a date.
 
+### Read a failure from the outside in
+
+Run `python bakery_week.py` once in a fresh practice folder. It advances a pretend clock. It doesn't start a scheduler. Look at Wednesday before reading the solution.
+
+1. Open `night/note.json`. Only the last shift is there. Which other file can tell you about Wednesday?
+2. Search `jobs/bakery_nights/diary.jsonl` for a failed orders inspection. Find the reason and compare it with the ten missing submissions.
+3. Open `night/report.txt`. Thursday failed before replacing the report. Does its existence prove Thursday succeeded?
+
+<details>
+<summary>What happened to the week</summary>
+
+The diary records step events and the ledger records charged replies. The diary uses your computer's real clock while this exercise sets a fictional clock for the note and ledger. Follow the event sequence and step names. Wednesday's ten attempts added $0.0350 to Monday's $0.0140. The remaining report is Wednesday's partial result. Thursday's permission error is in the note, and Friday's warning comes from the age of that note. Save a run identifier in every record if you need to join these files reliably.
+
+</details>
+
 ## Silence isn't good news
 
 This is why `morning` must run somewhere else. If the same scheduler starts both, one fault stops both, and you'll take the silence for a quiet night.
@@ -370,19 +403,20 @@ For real use you need a model that keeps the account. The two prices are left fo
 
 ```python
 # night_model.py
+import os
 import anthropic
 
-client = anthropic.Anthropic()
+client = anthropic.Anthropic(max_retries=0, timeout=60.0)
 
 TEMPORARY = (anthropic.APIConnectionError, anthropic.RateLimitError,
-             anthropic.InternalServerError, anthropic.OverloadedError)
+             anthropic.InternalServerError)
 
 
 def claude_on_account(ledger):
     def model(messages, menu):
         ledger.check()
         response = client.messages.create(
-            model="claude-haiku-5-5",
+            model=os.environ["ANTHROPIC_MODEL"],
             max_tokens=2000,
             system="Use the tools to find facts. Finish by calling submit_result.",
             tools=menu,
@@ -396,7 +430,7 @@ def claude_on_account(ledger):
     return model
 ```
 
-The charge is written down before we look at the reply, because a useless reply costs as much as a good one. (The `anthropic` package already makes a couple of quick tries of its own. Our waits are for trouble that lasts longer.)
+We record usage even when the reply is unusable. The live example sets a request timeout and disables automatic client retries so `Patient` owns the retry schedule. Configure both `ANTHROPIC_MODEL` and `ANTHROPIC_API_KEY` as in Chapter 5. The two-rate ledger is an estimate. Check additional usage categories against actual billing before relying on it.
 
 ```python
 # tonight.py
@@ -493,6 +527,10 @@ Everything you've built is on your side of the door: a loop that carries the not
 
 That's what this guide set out to teach. New models will come along, better read than this one. You can put them behind the same door.
 
-So close the guide and build something small that you need. Begin as we did, with a sheet of paper and two columns: what has an exact rule, and what doesn't. Write the first column yourself. Give the second to the model, make it show you its evidence, and decide in advance what it must never do. Then watch what goes wrong, and turn each failure into a check.
+Before the next lesson, sketch a small agent you need. Begin as we did, with a sheet of paper and two columns: what has an exact rule, and what doesn't. Write the first column yourself. Give the second to the model, make it show you its evidence, and decide in advance what it must never do. Then watch what goes wrong, and turn each failure into a check.
 
-You'll know which chapter to open.
+The next lessons take this design further. Start with the night shift's first problem. If every file is failing because the same service is down, should we really retry every file?
+
+---
+
+[← Chapter 13: Testing something that varies](13-testing-something-that-varies.md) · [Study guide](README.md) · [Chapter 15: When to stop retrying →](15-when-to-stop-retrying.md)

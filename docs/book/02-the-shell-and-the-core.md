@@ -1,5 +1,11 @@
 # Chapter 2: The shell and the core
 
+*Book chapter 4 · PDF pages 39–58*
+
+Decide which choices belong in code.
+
+**Practice**  `python door.py` · [Get the files](README.md#practice-files)
+
 Let's look at who does what when an agent answers a question.
 
 You ask, "What's the weather in Tokyo, in Celsius?" The program sends your question to the model. The model writes back, "Look up the weather in Tokyo." The program does it. The model writes, "Now work out (71 − 32) × 5 / 9." The program does that too. Then the model writes the answer.
@@ -34,6 +40,18 @@ When you aren't sure which side a job belongs to, ask: **could I write down an e
 
 Adding numbers surprises people. A model can often do it, but a calculator always can, and it's nearly free. Save the model for work that needs it.
 
+### Five questions for the shell
+
+When you draw an agent, label the arrows as well as the boxes. The weather service is outside our program. Our code still owns the decisions about calling it.
+
+1. **Control flow.** What must happen before we can answer? A conversion needs a reading and a unit.
+2. **Validation.** Does the reading have the promised fields and refer to Tokyo?
+3. **State.** Where do we keep the city and the original reading while converting?
+4. **Error handling.** What happens if the service times out? A retry may work. If it doesn't, report an unavailable reading.
+5. **Boundaries.** Is a weather lookup for this city allowed? Does the converter need to see anything about the user?
+
+Imagine replacing the model with a function that always chooses the wrong city. A well-designed shell can still prevent a reading for Paris from being presented as a reading for Tokyo. That's a useful way to test which rules you actually enforce.
+
 ## A tiny shell
 
 Here is the idea in a few lines. The pretend model suggests an action, and the shell decides.
@@ -56,6 +74,42 @@ Refused: delete_file is not on the list.
 ```
 
 You could add "please never delete files" to the model's instructions, and it would probably listen. This version doesn't depend on "probably". There is no wording, however clever, that gets `delete_file` past that `if`.
+
+### An allowed name can hide a bad request
+
+The first example prints “Running” without opening a file. Now make the decision depend on the **arguments** too. Try this in a separate file. The dictionary stands in for a tiny file system, so every input is safe to try.
+
+```python
+# door.py
+documents = {"menu.txt": "Bread, $4", "payroll.txt": "Private"}
+public = {"menu.txt"}
+
+def handle(action, name):
+    if action != "read_file":
+        return "unknown action"
+    if not isinstance(name, str) or name not in public:
+        return "refused"
+    return documents.get(name, "unavailable")
+
+print(handle("read_file", "menu.txt"))
+print(handle("read_file", "payroll.txt"))
+print(handle("delete_file", "menu.txt"))
+```
+
+Expect `Bread, $4`, `refused`, then `unknown action`. Now remove the menu from `documents` but keep it in `public`. Predict the first line. It becomes `unavailable`. Whether you may read something and whether you can actually get it are separate questions. A real file tool also has to check where the path leads. We'll do that in Chapter 5.
+
+### Follow one bad answer backwards
+
+Suppose the answer was 71°C. Work down this table until you find the first point where the record went wrong.
+
+| What you inspect | What you discover | Change to try |
+| --- | --- | --- |
+| Weather response | There is a number but no unit | Require a unit or stop with “unknown” |
+| Model's conversion request | The observation was 71°F but the request says 17°F | Pass the observed number straight to the converter |
+| Conversion output | The request was correct but the result says 71 | Unit-test the converter on 32°F and 212°F |
+| Final wording | The converter returned 21.7 but the answer says 71 | Format the checked value in code |
+
+Here **deterministic** applies to the decision rule given the same inputs, settings and state. A weather service can return a different number tomorrow. Save the observation if you need to reproduce today's run.
 
 ## How much freedom to give
 
@@ -97,3 +151,7 @@ Only one file, `brain/llm.py`, talks to the model's API. If you want to know wha
 3. The model reads the email and picks one of the two labels. The shell checks that the label is one of the two and moves the file.
 
 </details>
+
+---
+
+[← Chapter 1: Why a clever model is not enough](01-why-a-clever-model-is-not-enough.md) · [Study guide](README.md) · [Chapter 3: The agent loop →](03-the-agent-loop.md)

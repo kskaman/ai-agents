@@ -1,5 +1,11 @@
 # Chapter 4: Answers a program can use
 
+*Book chapter 6 · PDF pages 79–96*
+
+Reject a bad answer and ask for a correction.
+
+**Practice**  `python try_contract.py` → `python fan.py` → `python try_repair.py` · [Get the files](README.md#practice-files)
+
 Our agent said, "It is 21.7°C and clear in Tokyo." A person can use that. Now suppose you want your program to turn on a fan when the temperature passes 25. Which part of the sentence is the temperature?
 
 You could search the text for a number. That works until the model writes "between 21 and 22", or "about twenty-two degrees", or begins with "In 2026, …". Each repair you make invites the next surprise.
@@ -67,6 +73,33 @@ REJECTED mood: Extra inputs are not permitted
 
 Read the messages. Each one names the box and says what's wrong with it. They will be useful in a moment.
 
+### Finish the fan example
+
+Our `Answer` form still hides the temperature inside a sentence. A program controlling a fan needs a **number in a known unit**. Start with the decision and work backwards to the data it requires. This example only prints a decision.
+
+```python
+# fan.py
+from typing import Literal
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+class Reading(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    city: str = Field(min_length=1)
+    unit: Literal["C"]
+    value: float = Field(allow_inf_nan=False)
+
+for value, unit in [(25, "C"), (25.1, "C"), ("26", "C"), (77, "F")]:
+    try:
+        reading = Reading(city="Tokyo", value=value, unit=unit)
+        print("on" if reading.value > 25 else "off")
+    except ValidationError:
+        print("check reading")
+```
+
+Run `python fan.py`. Expect `off`, `on`, then two requests to check the reading. Exactly 25 is a boundary case. A numeric string fails here because strict mode is on. The first form above uses Pydantic's ordinary conversions. A Fahrenheit value needs conversion before it enters this form.
+
+Now try `(77, "C")`. It passes. Did we prove the temperature was 77°C? To catch a wrong label, compare with the original sensor reading, city and time. A confidence of 0.9 is the model's own estimate. Only many checked answers can tell you whether nine out of ten such claims tend to be right.
+
 ## Why not just fix it ourselves?
 
 The third attempt said 90 where we wanted a number from 0 to 1. Surely it meant 0.9? We could divide by 100.
@@ -74,6 +107,16 @@ The third attempt said 90 where we wanted a number from 0 to 1. Surely it meant 
 Then one day the model sends 5. Is that 5%, or five out of ten, or five stars? Our helpful code turns it into 0.05 and carries on. Nothing crashes and nobody notices, and a wrong number is now in the system looking like all the right ones.
 
 So follow a stricter rule. The answer fits the contract, or it is an error. The book that inspired this guide calls the rule **parse or die**.
+
+### From text to a checked object
+
+The book calls this **structured output**. Separate three questions that are easy to blur together.
+
+1. Can I parse the text? JSON is a text format for objects, lists, numbers and a few other values. A friendly introduction before an object can stop a JSON parser.
+2. Does the parsed object match the schema? A dictionary with a confidence of 90 parses perfectly but fails our range check.
+3. Is the claim supported by evidence? A form can be valid and still describe the wrong city.
+
+Try `Answer.model_validate_json('{"answer":"Clear","confidence":0.9}')` when starting from JSON text. Use `model_validate` for a Python dictionary. To see the instructions a tool-capable model will receive, print `Answer.model_json_schema()`. To save one accepted answer as text, call `result.model_dump_json()` on the returned object. A schema describes the possible answers. A saved result is one particular answer.
 
 ## Send the form back
 
@@ -105,7 +148,14 @@ def run_agent(question, model, tools, contract, max_rounds=10):
 
         results = []
         answer = None
+        mixed = len(requests) > 1 and any(r.name == "submit_result" for r in requests)
         for request in requests:
+            if mixed:
+                results.append({
+                    "type": "tool_result", "tool_use_id": request.id,
+                    "content": "Nothing ran. Send submit_result alone.", "is_error": True,
+                })
+                continue
             print(f"Round {round_number}: {request.name} {request.input}")
             failed = False
             if request.name == "submit_result":
@@ -133,6 +183,10 @@ def run_agent(question, model, tools, contract, max_rounds=10):
 
     raise RuntimeError(f"No valid answer after {max_rounds} rounds.")
 ```
+
+Why check `mixed` before running anything? Imagine a single reply asking for a reading and submitting an answer. The model couldn't have seen that reading yet. We reject the entire batch, reply to every call ID and allow another round. This also prevents two competing final submissions from silently overwriting each other.
+
+The schema is the description of the form. A service may support generating directly against a schema, or you can describe a submission tool as we do here. Either way, check what arrives before using it. Our pretend model already knows the form because we wrote its replies. In Chapter 5 we send the actual description with every call.
 
 Now give it a model that makes a mistake.
 
@@ -188,3 +242,7 @@ And make boxes compulsory unless there's a real reason not to. If every box may 
 3. Yes. Look up Pydantic's `model_validator`, which checks several boxes against each other.
 
 </details>
+
+---
+
+[← Chapter 3: The agent loop](03-the-agent-loop.md) · [Study guide](README.md) · [Chapter 5: Tools, and how to hand them over safely →](05-tools.md)

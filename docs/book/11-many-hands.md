@@ -1,5 +1,11 @@
 # Chapter 11: Many hands
 
+*Book chapters 13, 14 · PDF pages 197–212, 213–228*
+
+Run independent work together and resolve disagreements.
+
+**Practice**  `python try_race.py` → `python try_fast.py` → `python try_failure.py` → `python try_overwrite.py` → `python try_queue.py` · [Get the files](README.md#practice-files)
+
 You have twenty letters to post to an office that answers each one in ten seconds. Would you post the first, wait for its answer, then post the second?
 
 That's what our reviewer does. It sends one file to the model and stands by the slot until the reply comes. Our computer is doing almost nothing in that time. It's waiting.
@@ -30,7 +36,11 @@ for workers in [1, 4, 8, 23, 100]:
 
 Four workers save nearly three minutes. A hundred do no better than twenty-three, because there are only 23 files, and the last step still takes its ten seconds.
 
-Notice what doesn't change. The model is called just as often, so the cost is the same. **Working side by side makes a job faster, and no cheaper.**
+Notice what doesn't change. In this example the model processes the same requests, so the token bill stays the same. The saving is in waiting time. In a live run, rate limits or retries may change both the time and the cost.
+
+**Orchestration** means deciding who works next, what information they receive, how to combine results and when to stop. **Concurrency** means several tasks can make progress during the same period. **Parallel execution** means some work actually happens at the same time. A single Python program can overlap network waits using threads or asynchronous calls. In both cases you need a limit on work in flight and a way to relate each result to its input.
+
+In a branch-and-merge design each worker receives the same read-only snapshot, produces a separate result and sends it to a coordinator. The merge is the point where we decide whether results agree. If one branch needs another's output, draw a dependency instead of starting both.
 
 ## A foreman made of code
 
@@ -92,7 +102,7 @@ careless: limit 3, calls made 8
 careful: limit 3, calls made 3
 ```
 
-All eight careless workers looked before any of them wrote. This is called a **race condition**: the result depends on who gets there first.
+In this run all eight careless workers looked before any of them wrote. Your number may differ. This is called a **race condition**: the result depends on who gets there first.
 
 The cure is a **lock**. Think of a room with one key. Whoever holds the key may look and write, and everyone else waits at the door. It works only if looking and writing happen inside the same visit.
 
@@ -162,11 +172,16 @@ def share_out(work, items, workers):
 
 def fast_review(folder, model, job, memory, today, workers=4):
     files, left_out = collect(folder)
+    keys = [file.name.replace("/", "__").casefold() for file in files]
+    if len(keys) != len(set(keys)):
+        raise ValueError("Two files share a checkpoint name")
     notes = share_out(lambda file: inspect(file, files, model, job), files, workers)
     found = numbered([problem for each in notes for problem in each])
     found, reason = rank(found, model, job, memory, today)
     return write_report(files, left_out, found, reason)
 ```
+
+One subtle collision comes from our own naming rule. Both `shop/cart.py` and `shop__cart.py` would save to the same page. The extra check rejects such jobs before launching threads. These locks cover one shared Python object. Two independent processes pointed at the same folder would still race. Give each run its own folder or use storage with coordinated writes.
 
 In `SharedMeter`, the call to the model is outside the lock. If you put it inside, each worker would hold the key while waiting for a reply, and we'd be back to one at a time, with more code.
 
@@ -349,6 +364,41 @@ The third sounds like a big step, and you've already built it. A specialist can 
 
 Shared boards are the hardest to get right. Everything on them is shared, so everything in this chapter applies at once. Start at the top of the table.
 
+### Choose the coordination pattern
+
+Imagine reviewing the bakery again. The choice depends on when you can name the work and who needs whose result.
+
+* **Sequential handoff** works for inspection followed by ranking. Ranking needs the complete list.
+* **Supervisor and workers** fit a known list of eight stalls. A fixed routing table could send Python files to a code reader and Markdown files to a documentation reader. Define what happens to unknown types.
+* **Blackboard** means workers publish facts to a shared store. Give each worker a separate place to write, record which input version it saw, and take a snapshot before others read. Otherwise today's answer can depend on who finished a millisecond earlier.
+* **Task queue** fits a job where a file reveals another file to inspect. Workers take pending tasks and may add more. Set a limit and remember what has already been scheduled.
+
+Try this queue without threads so you can see the order clearly.
+
+```python
+# try_queue.py
+from collections import deque
+
+imports = {"main": ["orders", "prices"], "orders": ["prices"], "prices": ["main"]}
+pending = deque(["main"])
+seen = {"main"}
+while pending:
+    name = pending.popleft()
+    print("Read", name)
+    for other in imports.get(name, []):
+        if other not in seen:
+            if len(seen) >= 10:
+                raise RuntimeError("Too many files")
+            seen.add(other)
+            pending.append(other)
+```
+
+Expect `main`, `orders`, `prices` exactly once. Draw the arrow from prices back to main. Without `seen`, the queue would never drain. With threads, protect the check and addition together. With a restartable queue, distinguish scheduled, in progress and finished so a crashed worker's item can be recovered.
+
+### Merge meaning as well as files
+
+Worker A recommends storing prices in pence. Worker B changes the invoice to treat every number as pounds. They edited different files. A file collision check sees no problem. Pass 250 through the joined system and assert that the invoice reads £2.50. That is a **semantic conflict**, a disagreement about meaning. Combine independent results, apply an agreed rule when one source has authority, and preserve both proposals for review when the rule can't decide. A timeout also needs an explicit decision. Our pool waits for everyone, so give slow network calls their own timeout.
+
 ## See it full size: Task Operator
 
 Task Operator runs one agent, but it already meets this question in a small way. A model may ask for several tools in a single reply, and `react_loop` runs them one after another:
@@ -379,6 +429,10 @@ Could they run together? All seven tools only look things up, or work something 
 
 ## Where you've got to
 
-Your agents can now work side by side. They don't overspend or tread on each other's work, and they give the same report whoever finishes first. The foreman is about twenty lines of ordinary code.
+Your agents can now work side by side. The shared meter enforces a call count and the coordinator preserves input order. Identical reports also require identical worker results, which a live model may not give. The foreman is about twenty lines of ordinary code.
 
 Everything so far has ended in a report, and a person decides what to do about it. The next step is to let an agent change something: edit a file, send a message, place an order. Then a mistake is no longer a wrong sentence on a page. When should the program stop and ask you first?
+
+---
+
+[← Chapter 10: A second reader](10-a-second-reader.md) · [Study guide](README.md) · [Chapter 12: Asking first →](12-asking-first.md)

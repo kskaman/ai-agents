@@ -1,5 +1,11 @@
 # Chapter 10: A second reader
 
+*Book chapter 12 · PDF pages 183–196*
+
+Measure which complaints a second reader removes.
+
+**Practice**  `python bakery_4.py` → `python try_score.py` · [Get the files](README.md#practice-files)
+
 Try to proofread something you wrote an hour ago. You read what you meant to say. The missing word on the second line is invisible, because your mind puts it in for you. Hand the page to a friend and they'll see it at once.
 
 Our reviewer has nobody to hand the page to. It must quote a real line, so it can't invent the code. But it can still be wrong *about* the code, and that wrong complaint goes straight into the report.
@@ -31,6 +37,19 @@ Our code decides, by a rule written in advance:
 The checker can be wrong as well. That's why it must show its evidence, just as the finder had to, and why nothing it throws out disappears. You can look through the rejected ones in a few seconds.
 
 ![The finder makes a complaint. The checker, in a fresh conversation, says whether it is real and must quote a line. Your code checks the quote, then keeps the complaint, keeps it with a note, or lists it as rejected.](images/ch10-second-reader.svg)
+
+### Write the job descriptions before the prompts
+
+Think of a role as a decision plus the information and permissions needed to make it. You can use the same underlying model for every row.
+
+| Role | Sees | Returns | Must leave to someone else |
+| --- | --- | --- | --- |
+| Finder | One file and a search tool | Suspected problems | Changing files |
+| Checker | One complaint, source and search | A verdict with evidence | Ranking or silently deleting complaints |
+| Ranker | Kept complaints and relevant cards | An ordering | Inventing new complaints |
+| Coordinator | All the validated results | One report | Deciding whether a complaint is true by guessing |
+
+The book also splits jobs into a planner, an executor and a reviewer. Here the coordinator already knows the plan. Adding a planner makes sense if different goals genuinely need different steps. Adding another checker makes sense only if you know what errors it should catch and how you'll measure them.
 
 ## Build the checker
 
@@ -71,8 +90,10 @@ def verdict_about(files):
 
         @model_validator(mode="after")
         def evidence_is_real(self):
-            shown = len(self.evidence) >= 3 and any(self.evidence in file.text for file in files)
-            if self.verdict != "can't tell" and not shown:
+            shown = len(self.evidence) >= 3 and any(
+                self.evidence == line.strip() for file in files for line in file.text.splitlines()
+            )
+            if not shown and (self.verdict != "can't tell" or self.evidence):
                 raise ValueError("the evidence isn't a line in the project. Copy one, or say you can't tell")
             return self
 
@@ -274,6 +295,24 @@ With checker: caught 2 of 2, false alarms 0
 
 Look at each "false alarm" yourself before you count it. Sometimes the reader has found a fault you didn't plant and didn't know about.
 
+### Can a cleaner report be worse?
+
+Add these lines to `try_score.py` and run it again.
+
+```python
+too_strict = {("login.py", 1)}
+score("Too strict", too_strict, planted)
+for report in [finder_alone, with_checker, too_strict]:
+    hits = len(report & planted)
+    precision = hits / len(report) if report else None
+    recall = hits / len(planted) if planted else None
+    print(precision, recall)
+```
+
+**Precision** asks how many reported items were right. **Recall** asks how many real faults we found. The first reader gets 2/3 precision and 2/2 recall. The careful pair gets 2/2 on both. The last checker has perfect precision on its single complaint and misses half the faults. With no complaints, precision has no denominator. Reporting it as 100% would reward silence.
+
+Now add a second caller that passes the discount straight through. The line the checker quoted still exists, yet the claim “the only caller limits the discount” is false. A fresh conversation helps with bias but doesn't prove independence or completeness. Repeat from a fresh job folder when the searchable project changes. On a larger exam match a fault by its meaning as well as its location. Two different bugs can share a line.
+
 ## How sure can you be?
 
 You plant five faults and try two versions of your reviewer. One catches three and the other four. Is the second one better?
@@ -347,3 +386,7 @@ It's a finder, not a checker. Like ours, it starts with a clean page. It's told 
 You have two agents working together, a rule for when they disagree, and a way to tell whether the second one earns its place. The last of these is the rarest. Many people add agents, and few of them keep score.
 
 So far our agents take turns. The reviewer reads twenty files one after another, though no file has to wait for the one before it. If we let several work at once, who hands out the work, and what happens when two of them want the same file?
+
+---
+
+[← Chapter 9: One complete agent](09-one-complete-agent.md) · [Study guide](README.md) · [Chapter 11: Many hands →](11-many-hands.md)

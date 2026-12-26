@@ -1,6 +1,12 @@
 # Chapter 7: Picking up where you left off
 
-Run the pipeline from Chapter 6. Halfway through the last step, pull the plug out of the wall.
+*Book chapter 9 · PDF pages 133–148*
+
+Resume a failed job and spot stale results.
+
+**Practice**  `python first_run.py` → `python second_run.py` → `python read_diary.py` → `python try_fingerprint.py` · [Get the files](README.md#practice-files)
+
+Imagine the pipeline from Chapter 6 stops halfway through the last step. We'll simulate that with a Python exception.
 
 What's left? The file list was finished and checked. So were the findings, and you paid for both. But they lived in Python variables, and those vanished with the program. When you start again, you start from nothing, and you pay again.
 
@@ -43,7 +49,7 @@ A chat is different. There, the next reply depends on everything said so far, so
 
 Now, how do we record which steps are done? We could keep a list of finished steps in one file and the results in others. Then one day the program stops between writing the two. The list says step 2 is done, and there's no result for step 2. Which do we believe?
 
-We can avoid the question. A step is done if its saved result is there. There's no second record to disagree with the first.
+We can avoid the question. A step counts as done if its saved result matches this job and still passes validation. There's no second record to disagree with the first.
 
 ![Before each step your code looks for a saved result that matches. If there is one, it goes straight to the next step. If not, the step runs, and its result is saved before moving on. If the step fails, the program stops, and the next run starts from the same check.](images/ch07-resume.svg)
 
@@ -81,7 +87,7 @@ class JobFolder:
         self.folder.mkdir(parents=True, exist_ok=True)
 
     def save(self, name, mark, result):
-        page = {"fingerprint": mark, "result": result.model_dump(mode="json")}
+        page = {"version": 1, "fingerprint": mark, "result": result.model_dump(mode="json")}
         temporary = self.folder / f"{name}.tmp"
         temporary.write_text(json.dumps(page, indent=2), encoding="utf-8")
         os.replace(temporary, self.folder / f"{name}.json")
@@ -93,7 +99,7 @@ class JobFolder:
             return None
         try:
             page = json.loads(path.read_text(encoding="utf-8"))
-            if page["fingerprint"] != mark:
+            if page["version"] != 1 or page["fingerprint"] != mark:
                 return None
             return contract.model_validate(page["result"])
         except (ValueError, KeyError, TypeError, ValidationError):
@@ -106,6 +112,23 @@ class JobFolder:
 ```
 
 Look at the last lines of `load`. The file has been out of our hands since we wrote it. Someone may have edited it, or we may have changed the contract last week. So a saved result goes through the contract again on its way in, just as a reply from the model does. If it doesn't fit, we haven't lost much. We do the step again.
+
+The version number describes the meaning of a saved page. Suppose version 1 stores prices in cents and version 2 in dollars. Both might accept the number 250. Without a version check, a perfectly valid old page can make a $2.50 item cost $250. For these inexpensive read-only steps we can recompute. If recomputing is costly, write a conversion, validate its result and keep the original until you've checked the conversion.
+
+This example assumes trusted, unique step names and one writer per job folder. Replacing a file in the same directory keeps a reader from seeing a partly written new page on filesystems with atomic replacement. It doesn't coordinate competing writers or guarantee a disk survives a power failure.
+
+### State, status and history
+
+Keep one folder per logical job. Its name is a simple **run ID**. In a multi-user service use a unique identifier, record the original goal and keep the project identity beside it. A status display can read the pages without making model calls.
+
+| What you want to know | Where to look |
+| --- | --- |
+| Can I skip analysis? | Verify the saved fingerprint and validate the result |
+| Did a worker attempt the step? | Look for a started event in the diary |
+| How many times did it fail? | Count failure events for this step and job |
+| Is a worker still alive? | Check a current worker signal or a lock with a recovery rule |
+
+A “started” line alone can't tell you whether a worker is active, slow or dead. Chapter 14 adds an independent freshness check. When comparing two runs keep separate folders, then compare inputs, step times, retries and final output. Replaying the same folder may simply measure how fast your disk is.
 
 ## A pipeline that remembers
 
@@ -253,6 +276,19 @@ Each entry also has a time, left out here because yours will differ from mine. S
 
 The pipeline never reads the diary. You could delete it and still resume. Keep those two jobs apart: the results are for the program, and the diary is for you.
 
+### Play detective after a restart
+
+Run `python first_run.py`, then `python second_run.py`, then `python read_diary.py`. Open `jobs/shop/analyse.json` and find the priority. Compare these possible stops.
+
+| Last thing that happened | What the next run sees | Decision |
+| --- | --- | --- |
+| A temporary file was written | No matching final page | Run the step |
+| The final page replaced the old one, then logging failed | Valid page, no “finished” entry | Reuse and investigate the missing entry |
+| A previous version left an incompatible page | The diary says “finished” | Recompute this read-only step |
+| A remote service accepted an order, then the connection dropped | No receipt on disk | Check the service before repeating the order |
+
+Try changing just the saved priority to `urgent`. Run `second_run.py` again. Discovery is reused, analysis repeats, and the recommendation can still be reused because the repaired findings match its earlier input. Next change `high` to `low`. This time the edited analysis passes its form. The fingerprint covers inputs, so it provides no assurance that the saved answer is authentic. Keep the directory under your control.
+
 ## What the fingerprint can't see
 
 The fingerprint covers a step's instructions and its input. Let's see what that catches. Suppose we change the question, and then suppose we edit `login.py`:
@@ -356,6 +392,10 @@ Saving `history` to a file would let a chat continue tomorrow. There's one catch
 
 ## Where you've got to
 
-You can now kill your agent at any moment and lose at most one step. What it keeps is small and checked, and you can open it in a text editor.
+In this sequential example, an ordinary interruption costs at most the current step if the earlier pages remain intact and their inputs still match. What it keeps is small and checked, and you can open it in a text editor.
 
 It still learns nothing from one job to the next. Review the same shop next month and the agent won't know that it has seen it before, or that you told it last time to ignore the test files. Remembering across jobs is called **memory**. It raises a harder question than this chapter did: out of everything that ever happened, what is worth bringing up now?
+
+---
+
+[← Chapter 6: Jobs too big for one conversation](06-bigger-jobs.md) · [Study guide](README.md) · [Chapter 8: What to remember →](08-what-to-remember.md)
