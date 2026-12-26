@@ -73,8 +73,6 @@
 - [x] Chapter 12: letting an agent change things, and when it must ask first
 - [x] Chapter 13: testing an agent whose answers vary (exact tests, recordings, an exam)
 - [x] Chapter 14, the last: running unattended - retries, a monthly limit, a note every morning (inspired by book Ch 16-18)
-- Rebuild the page from `docs/book/` after editing a chapter:
-  `pandoc [0-9]*.md -f gfm -s --toc --toc-depth=1 --embed-resources --css style.css --metadata title="Build an AI agent from scratch" --metadata subtitle="A hands-on guide" --metadata lang=en -o book.html`
 
 ## Chapter 8 - Designing the Execution Model
 
